@@ -202,8 +202,36 @@ button:disabled { opacity: .45; }
 .res-W { background: var(--ospa-preto); color: var(--ospa-branco); border-color: var(--ospa-preto); }
 .res-D { background: var(--ospa-cinza-03); color: var(--ospa-branco); border-color: var(--ospa-cinza-03); }
 .res-L { background: var(--ospa-branco); color: var(--ospa-text-secundario); }
-.esc { margin: .35rem 0; }
+.esc { margin: .35rem 0 .7rem; }
 .esc .xi { margin: .15rem 0 0; font-size: .85rem; line-height: 1.5; }
+/* Campinho da escalação — neutro (Lua nova + linhas Pedra clara + jogadores Preto) */
+.campo {
+  position: relative; margin-top: .35rem;
+  background: var(--ospa-lua-nova);
+  border: 1px solid var(--ospa-pedra-clara); border-radius: 8px;
+  padding: .8rem .3rem; min-height: 220px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: .4rem;
+}
+.campo::before {  /* linha de meio-campo */
+  content: ""; position: absolute; left: 6%; right: 6%; top: 50%; height: 1px;
+  background: var(--ospa-pedra-clara);
+}
+.campo::after {   /* círculo central */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 42px; height: 42px;
+  transform: translate(-50%, -50%); border: 1px solid var(--ospa-pedra-clara);
+  border-radius: 50%;
+}
+.linha { display: flex; justify-content: space-around; align-items: center; position: relative; z-index: 1; }
+.jog { display: flex; flex-direction: column; align-items: center; gap: .12rem; width: 3.6rem; }
+.jog .dot {
+  width: .72rem; height: .72rem; border-radius: 50%;
+  background: var(--ospa-preto); border: 2px solid var(--ospa-branco);
+}
+.jog.gk .dot { background: var(--ospa-cinza-03); }
+.jog .nm {
+  font-size: .62rem; line-height: 1.1; text-align: center; color: var(--ospa-text);
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap;
+}
 
 footer {
   text-align: center; color: var(--ospa-text-secundario); font-size: .72rem;

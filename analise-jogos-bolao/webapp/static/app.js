@@ -128,11 +128,44 @@ function formaLinha(b) {
   }).join("");
 }
 
+function sobrenome(n) {
+  if (!n) return "?";
+  const p = n.trim().split(/\s+/);
+  return p[p.length - 1];
+}
+
+function linhaCampo(players, gk) {
+  const ps = players.map((p) =>
+    `<span class="jog${gk ? " gk" : ""}"><span class="dot"></span><span class="nm">${sobrenome(p.nome)}</span></span>`
+  ).join("");
+  return `<div class="linha">${ps}</div>`;
+}
+
 function escalacaoBloco(nome, b) {
   const e = b && b.escalacao;
-  if (!e || !(e.titulares || []).length) return `<div class="esc"><p class="meta">${nome}</p><span class="hint">escalação indisponível</span></div>`;
-  const xi = e.titulares.map((t) => `${t.nome}${t.pos ? " (" + t.pos + ")" : ""}`).join(" · ");
-  return `<div class="esc"><p class="meta">${nome} — ${e.formacao || "?"} <span class="hint">(último jogo${e.vs ? " vs " + e.vs : ""})</span></p><p class="xi">${xi}</p></div>`;
+  const head = (e && e.titulares && e.titulares.length)
+    ? `<p class="meta">${nome} — ${e.formacao || "?"} <span class="hint">(último jogo${e.vs ? " vs " + e.vs : ""})</span></p>`
+    : `<p class="meta">${nome}</p>`;
+  if (!e || !(e.titulares || []).length) {
+    return `<div class="esc">${head}<span class="hint">escalação indisponível</span></div>`;
+  }
+  const f = (e.formacao || "").split("-").map((n) => parseInt(n, 10)).filter((n) => n > 0);
+  const xi = e.titulares.slice();
+  let gi = xi.findIndex((t) => t.pos === "G");
+  if (gi < 0) gi = 0;
+  const gk = xi.splice(gi, 1)[0];
+  const soma = f.reduce((a, n) => a + n, 0);
+  if (!f.length || soma !== xi.length) {
+    // formação não casa com 11 → fallback texto (sem bullets)
+    const lst = e.titulares.map((t) => `${t.nome}${t.pos ? " (" + t.pos + ")" : ""}`).join(" · ");
+    return `<div class="esc">${head}<p class="xi">${lst}</p></div>`;
+  }
+  const rows = [];
+  let i = 0;
+  for (const n of f) { rows.push(xi.slice(i, i + n)); i += n; }
+  // ataque no topo, defesa embaixo, goleiro na base
+  const linhas = rows.slice().reverse().map((r) => linhaCampo(r, false)).join("");
+  return `<div class="esc">${head}<div class="campo">${linhas}${linhaCampo([gk], true)}</div></div>`;
 }
 
 function analiseHTML(d) {
