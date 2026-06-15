@@ -53,6 +53,15 @@ def pred_sem_cauda(odc, ode, odf, ov):
     return matriz_dc(xc, xf)
 
 
+def pred_disp(k_disp):
+    """Variante: sobredispersão global k_disp (NB nos dois times), xG calibrado sob ela."""
+    def f(odc, ode, odf, ov):
+        pc, pe, pf = limpar_odds(odc, ode, odf, "shin")
+        xc, xf = calibrar_xg(pc, pe, pf, ov, k_disp=k_disp)
+        return matriz_dc(xc, xf, k_casa=k_disp, k_fora=k_disp)
+    return f
+
+
 PREDICTORS = {"default": pred_default, "sem_cauda": pred_sem_cauda}
 
 
@@ -144,9 +153,26 @@ def main():
     ap.add_argument("--predictor", default="default", choices=list(PREDICTORS))
     ap.add_argument("--comparar", default=None, choices=list(PREDICTORS),
                     help="roda um segundo predictor e mostra o diff")
+    ap.add_argument("--grid-disp", action="store_true",
+                    help="varre k_disp (sobredispersão) e mostra as métricas por k")
     args = ap.parse_args()
 
     linhas = list(csv.DictReader(open(args.csv)))
+
+    if args.grid_disp:
+        print(f"Grid de sobredispersão k_disp — {len(linhas)} jogos "
+              "(k menor = cauda mais pesada; ∞ = Poisson)")
+        print(f"  {'k_disp':>7} {'RPS':>8} {'over2.5':>8} {'BTTS':>8} {'LogLoss':>8} {'1X2':>8}")
+        base = avaliar(pred_sem_cauda, linhas)
+        print(f"  {'Poisson':>7} {base['rps']:>8.4f} {base['brier_over']:>8.4f} "
+              f"{base['brier_btts']:>8.4f} {base['logloss']:>8.4f} {base['brier_1x2']:>8.4f}")
+        for k in (3, 4, 5, 6, 8, 12, 20):
+            m = avaliar(pred_disp(float(k)), linhas)
+            print(f"  {k:>7} {m['rps']:>8.4f} {m['brier_over']:>8.4f} "
+                  f"{m['brier_btts']:>8.4f} {m['logloss']:>8.4f} {m['brier_1x2']:>8.4f}")
+        print(f"\n(referência BTTS base-rate: {base['brier_btts_base']:.4f} | "
+              f"over2.5 mercado: {base['brier_over_mkt']:.4f})")
+        return
     m = avaliar(PREDICTORS[args.predictor], linhas)
 
     print(f"Backtest de PLACAR — {m['n']} jogos — predictor: {args.predictor}")

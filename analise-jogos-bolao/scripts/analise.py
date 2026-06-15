@@ -164,23 +164,46 @@ def aplicar_mando(xg_t1, xg_t2, mando=0.0):
     return max(xg_t1 + mando / 2, 0.05), max(xg_t2 - mando / 2, 0.05)
 
 
-def calibrar_xg(p_casa, p_empate, p_fora, p_over25=None, rho=-0.13):
+def _p_over(M, linha):
+    """P(total de gols > linha) a partir da matriz. Ex.: linha=2.5 -> over 2.5."""
+    import math
+    thr = int(math.floor(linha)) + 1
+    tot = np.zeros(2 * N - 1)
+    for i in range(N):
+        for j in range(N):
+            tot[i + j] += M[i, j]
+    return float(tot[thr:].sum())
+
+
+def calibrar_xg(p_casa, p_empate, p_fora, p_over25=None, rho=-0.13, k_disp=None,
+                over_anchors=None):
     """Resolve (xg_casa, xg_fora) cujo modelo reproduz o 1X2 do mercado.
 
     O 1X2 é normalizado (remove overround se vier de odds). Se p_over25 for
     informado, entra como âncora extra que fixa o nível total de gols — sem
     ela o 1X2 sozinho subdetermina o total e os xG saem inflados.
     Otimiza no log dos xG para garantir positividade.
+
+    k_disp (opcional): sobredispersão global (binomial-negativa nos DOIS times).
+    None = Poisson (comportamento default, idêntico ao histórico). Quando dado, o
+    xG é calibrado JÁ sob a dispersão, mantendo a consistência com o 1X2/over.
+
+    over_anchors (opcional): lista de (linha, prob) p/ ancorar em VÁRIAS linhas de
+    totais (ex.: [(1.5,0.78),(2.5,0.55),(3.5,0.30)]). Quando dado, substitui o
+    p_over25 escalar. None = comportamento default (só p_over25, ou nenhum).
     """
     alvo = np.array([p_casa, p_empate, p_fora], dtype=float)
     alvo /= alvo.sum()
 
     def resid(x):
         lc, lf = np.exp(x)
-        M = matriz_dc(lc, lf, rho)
+        M = matriz_dc(lc, lf, rho, k_casa=k_disp, k_fora=k_disp)
         mk = mercados(M)
         r = [mk["casa"] - alvo[0], mk["empate"] - alvo[1], mk["fora"] - alvo[2]]
-        if p_over25 is not None:
+        if over_anchors:
+            for linha, prob in over_anchors:
+                r.append(_p_over(M, linha) - prob)
+        elif p_over25 is not None:
             r.append(mk["over25"] - p_over25)
         return np.array(r)
 
