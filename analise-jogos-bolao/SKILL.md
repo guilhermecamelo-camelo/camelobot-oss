@@ -61,6 +61,12 @@ das casas via The Odds API, e monta o comando do `analise.py` já com os
 sem ela, traz só o 1X2 e deixa o over2.5 a definir. É só uma camada de coleta —
 não altera a engine.
 
+**Atualizar resultados (`scripts/resultados.py`):** preenche os placares vazios
+do `jogos_copa.csv` a partir da ESPN (sem chave, qualquer data) com fallback na
+The Odds API `/scores`. Só preenche linhas vazias — **nunca sobrescreve** placar
+existente —, faz backup `.bak` e imprime o diff. Use `--dry-run` para conferir
+antes. É o que alimenta o `backtest.py` conforme a Copa avança.
+
 ### 3. Calibrar os xG a partir do mercado (não chutar)
 Em vez de adivinhar os xG, **deixe o script resolvê-los** a partir do 1X2 do
 mercado preditivo (modo `--mkt-*`). A calibração inverte o modelo: encontra os
