@@ -181,7 +181,18 @@ button:disabled { opacity: .45; }
 .jres, .jana { padding: 0 0 .4rem; }
 .resbloco { border-top: 1px dashed var(--ospa-borda); padding-top: .8rem; margin-top: .1rem; }
 
-/* Bloco de análise (comentarista) */
+/* Bloco de análise (comentarista) — tópicos como blocos rotulados, sem bullets */
+.topicos {
+  background: var(--ospa-lua-nova); border-left: 2px solid var(--ospa-preto);
+  padding: .9rem 1rem; border-radius: 4px; margin-bottom: 1rem;
+}
+.topico { margin: 0 0 .6rem; }
+.topico:last-child { margin-bottom: 0; }
+.topico .tt {
+  font-weight: var(--ospa-peso-medio); font-size: .82rem; letter-spacing: .01em;
+}
+.topico .td { margin: .1rem 0 0; font-size: .9rem; }
+
 .formarow { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; margin: .2rem 0; }
 .forl { font-size: .82rem; min-width: 6.5rem; }
 .res {

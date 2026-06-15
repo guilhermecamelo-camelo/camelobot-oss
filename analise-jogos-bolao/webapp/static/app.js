@@ -139,9 +139,12 @@ function analiseHTML(d) {
   const h2h = (d.h2h || []).length
     ? d.h2h.map((g) => `<span class="chip">${g.data || ""} ${g.adversario || ""} ${g.placar || ""} (${g.resultado || "?"})</span>`).join("")
     : "<span class='hint'>sem confronto direto registrado</span>";
+  const com = Array.isArray(d.comentario)
+    ? d.comentario.map((t) => `<div class="topico"><span class="tt">${t.topico}</span><p class="td">${t.texto}</p></div>`).join("")
+    : `<p class="td">${d.comentario || ""}</p>`;
   return `
     <div class="resbloco anabloco">
-      <div class="tip">${d.comentario}</div>
+      <div class="topicos">${com}</div>
       <p class="meta">Forma recente (mais recente à esquerda)</p>
       <div class="formarow"><span class="forl">${d.casa}</span>${formaLinha(d.blocos.casa)}</div>
       <div class="formarow"><span class="forl">${d.fora}</span>${formaLinha(d.blocos.fora)}</div>

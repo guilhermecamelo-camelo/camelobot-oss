@@ -99,46 +99,73 @@ def _template_tip(resultado: dict, estrategia: str) -> str:
     return " ".join(partes)
 
 
-def _template_comentario(ctx: dict) -> str:
-    """Comentário de fallback (sem LLM) montado por template a partir do contexto."""
+_COMENTARIO_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "topicos": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "topico": {"type": "string", "description": "rótulo de 1-3 palavras"},
+                    "texto": {"type": "string", "description": "1-2 frases diretas"},
+                },
+                "required": ["topico", "texto"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["topicos"],
+    "additionalProperties": False,
+}
+
+
+def _template_comentario(ctx: dict) -> list:
+    """Comentário de fallback (sem LLM) em tópicos, montado a partir do contexto."""
     casa, fora = ctx["casa"], ctx["fora"]
     def forma_str(b):
         f = (b or {}).get("forma") or []
         return "".join(g.get("resultado") or "·" for g in f[:5]) or "—"
-    fc = forma_str(ctx["blocos"]["casa"])
-    ff = forma_str(ctx["blocos"]["fora"])
-    partes = [f"{casa} (forma {fc}) x {fora} (forma {ff})."]
+    tops = [{"topico": "Forma",
+             "texto": f"{casa}: {forma_str(ctx['blocos']['casa'])} · {fora}: {forma_str(ctx['blocos']['fora'])} (mais recente à esquerda)."}]
+    for lado, nome in (("casa", casa), ("fora", fora)):
+        ec = (ctx["blocos"][lado] or {}).get("escalacao")
+        if ec and ec.get("formacao"):
+            tops.append({"topico": f"Escalação {nome}",
+                         "texto": f"{ec['formacao']} no último jogo{(' vs ' + ec['vs']) if ec.get('vs') else ''}."})
     if ctx.get("h2h"):
-        partes.append(f"{len(ctx['h2h'])} confronto(s) direto(s) recente(s) no histórico.")
-    ec = (ctx["blocos"]["casa"] or {}).get("escalacao")
-    if ec and ec.get("formacao"):
-        partes.append(f"{casa} vem do {ec['formacao']} no último jogo.")
-    return " ".join(partes)
+        tops.append({"topico": "Confronto", "texto": f"{len(ctx['h2h'])} jogo(s) direto(s) no histórico recente."})
+    return tops
 
 
-def comentar(ctx: dict) -> str:
-    """Comentário pré-jogo em prosa (estilo comentarista). Fallback: template."""
+def comentar(ctx: dict) -> list:
+    """Comentário pré-jogo em TÓPICOS (estilo comentarista). Fallback: template."""
     client = _client()
     if client is None:
         return _template_comentario(ctx)
     try:
         resp = client.messages.create(
             model=MODEL,
-            max_tokens=400,
+            max_tokens=600,
             system=(
-                "Você é um comentarista de futebol. Em 1-2 parágrafos curtos (PT-BR), "
-                "faça a prévia do jogo usando SOMENTE os dados fornecidos: forma recente, "
-                "confronto direto (H2H), escalação do ÚLTIMO jogo de cada seleção e "
-                "posição no grupo. Trate a escalação como 'a do último jogo' (provável, "
-                "não confirmada) — deixe isso explícito. NÃO invente lesões, jogadores, "
-                "datas ou números fora do JSON. Tom analítico e direto, sem floreio."
+                "Você é um comentarista de futebol. Faça a prévia do jogo em 4 a 5 "
+                "TÓPICOS curtos e escaneáveis (PT-BR), cada um com 'topico' (rótulo de "
+                "1-3 palavras, ex.: Momento, Escalação provável, Confronto, Veredito) e "
+                "'texto' (1-2 frases diretas). Use SOMENTE os dados fornecidos: forma "
+                "recente, H2H, escalação do ÚLTIMO jogo e grupo. Trate a escalação como "
+                "'a do último jogo' (provável, não confirmada). NÃO invente lesões, "
+                "jogadores, datas ou números fora do JSON. Direto, sem floreio."
             ),
             messages=[{"role": "user", "content": json.dumps(ctx, ensure_ascii=False)}],
+            output_config={"format": {"type": "json_schema", "schema": _COMENTARIO_SCHEMA}},
         )
         if resp.stop_reason == "refusal":
             return _template_comentario(ctx)
-        txt = next((b.text for b in resp.content if b.type == "text"), None)
-        return txt.strip() if txt else _template_comentario(ctx)
+        raw = next((b.text for b in resp.content if b.type == "text"), None)
+        if not raw:
+            return _template_comentario(ctx)
+        tops = (json.loads(raw) or {}).get("topicos") or []
+        return tops if tops else _template_comentario(ctx)
     except Exception:
         return _template_comentario(ctx)
 
