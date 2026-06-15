@@ -96,8 +96,17 @@ function picks(list, intervalos) {
   }).join("");
 }
 
+const LABELS = { ospa: "OSPA", ifood: "iFood" };
+
+function bolaoBloco(key, list, intervalos, primario) {
+  const cab = `<div class="bcab"><span class="badge">Bolão ${LABELS[key]}</span>` +
+              (primario ? `<span class="escolhido">seu bolão</span>` : "") + `</div>`;
+  return `<div class="bolaobloco${primario ? " primario" : ""}">${cab}${picks(list, intervalos)}</div>`;
+}
+
 function resultadoHTML(d) {
   const m = d.mercados;
+  const outro = d.bolao === "ospa" ? "ifood" : "ospa";
   const placares = d.top_placares.map((p) => `<span class="chip">${p.placar} · ${pct(p.prob)}</span>`).join("");
   return `
     <div class="resbloco">
@@ -109,11 +118,9 @@ function resultadoHTML(d) {
         <div class="fora" style="width:${m.fora * 100}%">${pct(m.fora)}</div>
       </div>
       <div class="bar-legend">${d.casa} · empate · ${d.fora} &nbsp;|&nbsp; Over 2.5 ${pct(m.over25)} · BTTS sim ${pct(m.btts_sim)} · Par ${pct(m.par)}</div>
-      <div class="cols">
-        <div><p class="meta">OSPA</p>${picks(d.ospa, d.bolao === "ospa" ? d.intervalos : null)}</div>
-        <div><p class="meta">iFood</p>${picks(d.ifood, d.bolao === "ifood" ? d.intervalos : null)}</div>
-      </div>
-      <p class="meta" style="margin:.8rem 0 .3rem">Placares mais prováveis</p>
+      ${bolaoBloco(d.bolao, d[d.bolao], d.intervalos, true)}
+      ${bolaoBloco(outro, d[outro], null, false)}
+      <p class="meta" style="margin:.9rem 0 .3rem">Placares mais prováveis</p>
       <div class="chips">${placares}</div>
     </div>`;
 }

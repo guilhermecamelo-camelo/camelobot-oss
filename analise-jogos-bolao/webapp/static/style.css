@@ -121,6 +121,19 @@ button:disabled { opacity: .45; }
 .pick .ev { color: var(--ospa-text-secundario); }
 .pick:first-of-type .ev { color: var(--ospa-text); }
 
+/* Blocos por bolão — empilhados, com rótulo forte e o escolhido em destaque */
+.bolaobloco { padding: .6rem 0 .2rem; }
+.bolaobloco + .bolaobloco { border-top: 1px solid var(--ospa-borda); }
+.bolaobloco:not(.primario) { opacity: .82; }
+.bcab { display: flex; align-items: center; gap: .55rem; margin: .1rem 0 .35rem; }
+.badge {
+  font-family: var(--ospa-font-sans); font-weight: var(--ospa-peso-medio);
+  font-size: .82rem; padding: .22rem .6rem; border-radius: 999px;
+  border: 1px solid var(--ospa-preto); color: var(--ospa-preto); white-space: nowrap;
+}
+.primario .badge { background: var(--ospa-preto); color: var(--ospa-branco); }
+.escolhido { font-size: .72rem; color: var(--ospa-text-secundario); letter-spacing: .02em; }
+
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chip {

@@ -109,11 +109,14 @@ def explain(resultado: dict, estrategia: str) -> str:
             model=MODEL,
             max_tokens=300,
             system=(
-                "Você é um analista de bolão. Em 1-3 frases curtas e diretas (PT-BR), "
-                "recomende o palpite, citando o placar de maior EV de cada bolão presente "
-                "e a nuance de estratégia de torneio: quem lidera joga baixa variância "
+                "Você é um analista de bolão. O usuário JÁ escolheu um bolão "
+                "(campo 'bolao' no JSON). Em 1-2 frases curtas e diretas (PT-BR), "
+                "recomende o palpite SÓ para o bolão escolhido (use o topo de "
+                "resultado[bolao]). Cite o outro bolão no máximo de relance, no fim, "
+                "se for útil. Aplique a estratégia: quem lidera joga baixa variância "
                 "(placar de favorito de maior EV); quem está atrás busca variância "
-                "(cravar zebra paga mais). Não invente números — use só os fornecidos."
+                "(cravar zebra paga mais). Não repita 'No OSPA… No iFood…' lado a lado "
+                "— o layout já separa os dois. Não invente números; use só os fornecidos."
             ),
             messages=[{
                 "role": "user",
