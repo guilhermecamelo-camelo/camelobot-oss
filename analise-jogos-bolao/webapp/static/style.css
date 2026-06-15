@@ -1,60 +1,135 @@
-:root {
-  --bg: #0b1b2b;
-  --card: #11283d;
-  --ink: #eaf2fb;
-  --muted: #9bb3c9;
-  --accent: #3fb27f;
-  --accent2: #e0913f;
-  --line: #1c3a52;
-}
+/* Design System OSPA aplicado ao app. Base neutra (Preto + cinzas sobre Lua
+   nova/Branco). Destaque por PESO de fonte e espaço, nunca por cor. Tokens em
+   ospa-tokens.css. Sem cor de vertical em material geral; gráficos (barra 1X2)
+   ficam em tons neutros. */
+
 * { box-sizing: border-box; }
+
 body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  background: var(--ospa-bg);
+  color: var(--ospa-text);
+  font-family: var(--ospa-font-sans);
+  font-weight: var(--ospa-peso-leve);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
 }
-header { padding: 20px 16px 8px; }
-h1 { margin: 0; font-size: 1.4rem; }
-.sub { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
-main { padding: 12px 16px 32px; max-width: 640px; margin: 0 auto; }
-.card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-.field { display: block; margin-bottom: 12px; }
-.field > span { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
+
+header {
+  padding: clamp(2rem, 7vw, 3.5rem) clamp(1.1rem, 5vw, 2rem) 1rem;
+  max-width: 680px;
+  margin: 0 auto;
+}
+/* Kicker em serif — único lugar do serif */
+.kicker {
+  font-family: var(--ospa-font-serif);
+  font-weight: var(--ospa-peso-leve);
+  color: var(--ospa-text-secundario);
+  font-size: .9rem;
+  margin: 0 0 .4rem;
+}
+/* Título de dois pesos (assinatura): destaque por peso, não cor */
+h1 {
+  font-weight: var(--ospa-peso-leve);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  font-size: clamp(2rem, 7vw, 3rem);
+  margin: 0;
+  max-width: 18ch;
+}
+h1 .m { font-weight: var(--ospa-peso-medio); }
+.sub { margin: .6rem 0 0; color: var(--ospa-text-secundario); font-size: .9rem; max-width: 40ch; }
+
+main { padding: 0 clamp(1.1rem, 5vw, 2rem) 3rem; max-width: 680px; margin: 0 auto; }
+
+.card {
+  background: var(--ospa-bg-card);
+  border: 1px solid var(--ospa-borda);
+  border-radius: 8px;
+  padding: clamp(1.1rem, 4vw, 1.6rem);
+  margin-bottom: 1rem;
+}
+
+.field { display: block; margin-bottom: .9rem; }
+.field > span {
+  display: block; font-size: .78rem; color: var(--ospa-text-secundario);
+  margin-bottom: .35rem; letter-spacing: .01em;
+}
 input, select {
-  width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #24445f;
-  background: #0d2133; color: var(--ink); font-size: 16px;
+  width: 100%; padding: .8rem .9rem; border-radius: 6px;
+  border: 1px solid var(--ospa-pedra-clara);
+  background: var(--ospa-branco); color: var(--ospa-text);
+  font-family: var(--ospa-font-sans); font-weight: var(--ospa-peso-leve); font-size: 16px;
 }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
-.grid4 input { padding: 10px; text-align: center; }
-details { margin: 4px 0 12px; }
-summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
-.hint { color: var(--muted); font-size: .75rem; margin: 10px 0 0; }
+input::placeholder { color: var(--ospa-cinza-02); }
+input:focus, select:focus { outline: none; border-color: var(--ospa-preto); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: .4rem; }
+.grid4 input { padding: .7rem .4rem; text-align: center; }
+details { margin: .2rem 0 .9rem; }
+summary { color: var(--ospa-text); cursor: pointer; padding: .4rem 0; font-weight: var(--ospa-peso-medio); }
+.hint { color: var(--ospa-text-secundario); font-size: .76rem; margin: .7rem 0 0; }
+
+/* Botão: seção escura (inversão permitida) — Preto OSPA + texto Branco */
 button {
-  width: 100%; padding: 14px; border: 0; border-radius: 12px; margin-top: 6px;
-  background: var(--accent); color: #06160e; font-size: 1.05rem; font-weight: 700;
+  width: 100%; padding: .95rem; border: 0; border-radius: 6px; margin-top: .3rem;
+  background: var(--ospa-preto); color: var(--ospa-text-invert);
+  font-family: var(--ospa-font-sans); font-weight: var(--ospa-peso-medio);
+  font-size: 1rem; letter-spacing: .01em; cursor: pointer;
 }
-button:disabled { opacity: .5; }
-.status { padding: 14px 16px; color: var(--muted); }
-.status.err { color: #ff9a9a; }
+button:disabled { opacity: .45; }
 
-.rcard { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-.rcard h2 { margin: 0 0 4px; font-size: 1.05rem; }
-.rcard .meta { color: var(--muted); font-size: .78rem; margin: 0 0 12px; }
-.tip { background: #0d2133; border-left: 3px solid var(--accent2); padding: 12px; border-radius: 8px; margin-bottom: 14px; }
+.status { padding: 1rem .2rem; color: var(--ospa-text-secundario); }
+.status.err { color: var(--ospa-cinza-04); font-weight: var(--ospa-peso-medio); }
 
-.bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin: 8px 0 4px; }
-.bar > div { display: flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: #06160e; }
-.bar .casa { background: var(--accent); }
-.bar .empate { background: #6c7f91; color: var(--ink); }
-.bar .fora { background: var(--accent2); }
-.bar-legend { color: var(--muted); font-size: .75rem; }
+.rcard {
+  background: var(--ospa-bg-card); border: 1px solid var(--ospa-borda);
+  border-radius: 8px; padding: clamp(1.1rem, 4vw, 1.6rem); margin-bottom: 1rem;
+}
+.rcard h2 {
+  margin: 0 0 .2rem; font-weight: var(--ospa-peso-leve); letter-spacing: -0.01em;
+  font-size: 1.2rem;
+}
+.rcard h2 .m { font-weight: var(--ospa-peso-medio); }
+.rcard .meta { color: var(--ospa-text-secundario); font-size: .76rem; margin: 0 0 1rem; }
 
-.pick { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.pick:first-of-type { color: var(--accent); font-weight: 700; font-size: 1.1rem; }
-.pick .ev { color: var(--muted); font-variant-numeric: tabular-nums; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { background: #0d2133; padding: 6px 10px; border-radius: 999px; font-size: .8rem; }
-footer { text-align: center; color: var(--muted); font-size: .72rem; padding: 8px; }
+/* Tip: bloco em Lua nova com regra neutra à esquerda (sem cor de acento) */
+.tip {
+  background: var(--ospa-lua-nova); border-left: 2px solid var(--ospa-preto);
+  padding: .9rem 1rem; border-radius: 4px; margin-bottom: 1rem;
+}
+
+/* Barra 1X2 — gráfico em tons NEUTROS (distinção por tom, não por cor de marca) */
+.bar { display: flex; height: 30px; border-radius: 4px; overflow: hidden; margin: .6rem 0 .4rem; }
+.bar > div {
+  display: flex; align-items: center; justify-content: center;
+  font-size: .72rem; font-weight: var(--ospa-peso-medio);
+}
+.bar .casa   { background: var(--ospa-preto);       color: var(--ospa-branco); }
+.bar .empate { background: var(--ospa-cinza-03);    color: var(--ospa-branco); }
+.bar .fora   { background: var(--ospa-pedra-clara); color: var(--ospa-preto); }
+.bar-legend { color: var(--ospa-text-secundario); font-size: .76rem; }
+
+.pick {
+  display: flex; justify-content: space-between; padding: .55rem 0;
+  border-bottom: 1px solid var(--ospa-borda); font-variant-numeric: tabular-nums;
+}
+.pick:last-child { border-bottom: 0; }
+.pick:first-of-type { font-weight: var(--ospa-peso-medio); font-size: 1.1rem; }
+.pick .ev { color: var(--ospa-text-secundario); }
+.pick:first-of-type .ev { color: var(--ospa-text); }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip {
+  background: var(--ospa-lua-nova); border: 1px solid var(--ospa-borda);
+  padding: .4rem .7rem; border-radius: 999px; font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+footer {
+  text-align: center; color: var(--ospa-text-secundario); font-size: .72rem;
+  padding: .6rem; max-width: 680px; margin: 0 auto;
+}
 @media (max-width: 480px) { .cols { grid-template-columns: 1fr; } }
