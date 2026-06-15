@@ -169,14 +169,30 @@ button:disabled { opacity: .45; }
 .jogo .acao { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
 .jogo .est { color: var(--ospa-text-secundario); font-size: .78rem; }
 .jogo .est.aovivo { color: var(--ospa-preto); font-weight: var(--ospa-peso-medio); }
-/* Botão Prever por jogo (compacto, contorno neutro) */
-.prever {
+/* Botões por jogo (compactos). Prever = preenchido preto; Análise = contorno. */
+.prever, .analise {
   width: auto; margin: 0; padding: .35rem .8rem; font-size: .82rem; border-radius: 6px;
-  background: var(--ospa-branco); color: var(--ospa-preto); border: 1px solid var(--ospa-preto);
 }
+.prever { background: var(--ospa-preto); color: var(--ospa-branco); border: 1px solid var(--ospa-preto); }
+.analise { background: var(--ospa-branco); color: var(--ospa-preto); border: 1px solid var(--ospa-pedra-clara); }
+
 /* Resultado inline sob o jogo */
-.jres { padding: 0 0 .4rem; }
+.jogo-wrap { }
+.jres, .jana { padding: 0 0 .4rem; }
 .resbloco { border-top: 1px dashed var(--ospa-borda); padding-top: .8rem; margin-top: .1rem; }
+
+/* Bloco de análise (comentarista) */
+.formarow { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; margin: .2rem 0; }
+.forl { font-size: .82rem; min-width: 6.5rem; }
+.res {
+  font-size: .72rem; font-variant-numeric: tabular-nums; padding: .15rem .4rem;
+  border-radius: 4px; border: 1px solid var(--ospa-borda);
+}
+.res-W { background: var(--ospa-preto); color: var(--ospa-branco); border-color: var(--ospa-preto); }
+.res-D { background: var(--ospa-cinza-03); color: var(--ospa-branco); border-color: var(--ospa-cinza-03); }
+.res-L { background: var(--ospa-branco); color: var(--ospa-text-secundario); }
+.esc { margin: .35rem 0; }
+.esc .xi { margin: .15rem 0 0; font-size: .85rem; line-height: 1.5; }
 
 footer {
   text-align: center; color: var(--ospa-text-secundario); font-size: .72rem;

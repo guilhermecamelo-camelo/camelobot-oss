@@ -99,6 +99,50 @@ def _template_tip(resultado: dict, estrategia: str) -> str:
     return " ".join(partes)
 
 
+def _template_comentario(ctx: dict) -> str:
+    """Comentário de fallback (sem LLM) montado por template a partir do contexto."""
+    casa, fora = ctx["casa"], ctx["fora"]
+    def forma_str(b):
+        f = (b or {}).get("forma") or []
+        return "".join(g.get("resultado") or "·" for g in f[:5]) or "—"
+    fc = forma_str(ctx["blocos"]["casa"])
+    ff = forma_str(ctx["blocos"]["fora"])
+    partes = [f"{casa} (forma {fc}) x {fora} (forma {ff})."]
+    if ctx.get("h2h"):
+        partes.append(f"{len(ctx['h2h'])} confronto(s) direto(s) recente(s) no histórico.")
+    ec = (ctx["blocos"]["casa"] or {}).get("escalacao")
+    if ec and ec.get("formacao"):
+        partes.append(f"{casa} vem do {ec['formacao']} no último jogo.")
+    return " ".join(partes)
+
+
+def comentar(ctx: dict) -> str:
+    """Comentário pré-jogo em prosa (estilo comentarista). Fallback: template."""
+    client = _client()
+    if client is None:
+        return _template_comentario(ctx)
+    try:
+        resp = client.messages.create(
+            model=MODEL,
+            max_tokens=400,
+            system=(
+                "Você é um comentarista de futebol. Em 1-2 parágrafos curtos (PT-BR), "
+                "faça a prévia do jogo usando SOMENTE os dados fornecidos: forma recente, "
+                "confronto direto (H2H), escalação do ÚLTIMO jogo de cada seleção e "
+                "posição no grupo. Trate a escalação como 'a do último jogo' (provável, "
+                "não confirmada) — deixe isso explícito. NÃO invente lesões, jogadores, "
+                "datas ou números fora do JSON. Tom analítico e direto, sem floreio."
+            ),
+            messages=[{"role": "user", "content": json.dumps(ctx, ensure_ascii=False)}],
+        )
+        if resp.stop_reason == "refusal":
+            return _template_comentario(ctx)
+        txt = next((b.text for b in resp.content if b.type == "text"), None)
+        return txt.strip() if txt else _template_comentario(ctx)
+    except Exception:
+        return _template_comentario(ctx)
+
+
 def explain(resultado: dict, estrategia: str) -> str:
     """Gera o tip em prosa. Fallback para template se LLM indisponível."""
     client = _client()

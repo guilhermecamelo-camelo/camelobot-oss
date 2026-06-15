@@ -38,7 +38,7 @@ from analise import (  # noqa: E402
 )
 from mercados import oddsapi_over25, polymarket_1x2  # noqa: E402
 
-from webapp import ai, cache  # noqa: E402
+from webapp import ai, cache, comentarista  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 APP_PASSWORD = os.environ.get("APP_PASSWORD")  # se None, sem gate (uso local)
@@ -203,6 +203,7 @@ def _espn_schedule():
         if state in ("in", "post"):
             placar = f"{home.get('score','?')}–{away.get('score','?')}"
         jogos.append({
+            "id": ev.get("id"),
             "data": data_iso, "hora": hora,
             "casa": home.get("team", {}).get("displayName", "?"),
             "fora": away.get("team", {}).get("displayName", "?"),
@@ -254,6 +255,20 @@ def palpites_hoje(req: dict | None = None, x_app_password: str | None = Header(d
     js = [j for j in _espn_schedule() if j["data"] == dia and j["estado"] != "encerrado"]
     picks = [_pick_compacto(j["casa"], j["fora"]) for j in js]
     return {"data": dia, "total": len(js), "palpites": picks}
+
+
+@app.post("/api/analise")
+def analise(req: dict, x_app_password: str | None = Header(default=None)):
+    _check_auth(x_app_password)
+    event_id = (req or {}).get("event_id")
+    if not event_id:
+        raise HTTPException(status_code=422, detail="event_id é obrigatório")
+    try:
+        ctx = comentarista.coletar_contexto(str(event_id))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"falha ao coletar dados do jogo: {e}")
+    ctx["comentario"] = ai.comentar(ctx)
+    return ctx
 
 
 @app.get("/api/health")

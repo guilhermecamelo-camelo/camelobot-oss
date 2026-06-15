@@ -44,12 +44,17 @@ function renderDay() {
       acao = `<span class="est">${j.placar || "encerrado"}</span>`;
     } else {
       const liveTag = aovivo ? `<span class="est aovivo">ao vivo ${j.placar || ""}</span>` : "";
-      acao = `${liveTag}<button class="prever" data-casa="${j.casa}" data-fora="${j.fora}">Prever</button>`;
+      const eid = j.id || "";
+      acao = `${liveTag}` +
+             `<button class="analise" data-eid="${eid}">Análise</button>` +
+             `<button class="prever" data-casa="${j.casa}" data-fora="${j.fora}">Prever</button>`;
     }
-    return `<div class="jogo"><span class="h">${j.hora}</span>` +
-           `<span>${j.casa} <span class="vs">×</span> ${j.fora}</span>` +
-           `<span class="acao">${acao}</span></div>` +
-           `<div class="jres" hidden></div>`;
+    return `<div class="jogo-wrap">` +
+             `<div class="jogo"><span class="h">${j.hora}</span>` +
+             `<span>${j.casa} <span class="vs">×</span> ${j.fora}</span>` +
+             `<span class="acao">${acao}</span></div>` +
+             `<div class="jana" hidden></div><div class="jres" hidden></div>` +
+           `</div>`;
   }).join("");
 }
 
@@ -58,13 +63,15 @@ $("next").addEventListener("click", () => { if (idx < DIAS.length - 1) { idx++; 
 
 // ── Prever um jogo (delegação) ───────────────────────────────────────────
 $("jogos-lista").addEventListener("click", (e) => {
-  const btn = e.target.closest(".prever");
-  if (btn) prever(btn);
+  const p = e.target.closest(".prever");
+  if (p) { prever(p); return; }
+  const a = e.target.closest(".analise");
+  if (a) analisar(a);
 });
 
 async function prever(btn) {
   const casa = btn.dataset.casa, fora = btn.dataset.fora;
-  const box = btn.closest(".jogo").nextElementSibling;  // .jres
+  const box = btn.closest(".jogo-wrap").querySelector(".jres");
   const pw = $("pw").value.trim();
   localStorage.setItem(PW_KEY, pw);
 
@@ -85,6 +92,65 @@ async function prever(btn) {
   } finally {
     btn.disabled = false;
   }
+}
+
+async function analisar(btn) {
+  const eid = btn.dataset.eid;
+  const box = btn.closest(".jogo-wrap").querySelector(".jana");
+  const pw = $("pw").value.trim();
+  localStorage.setItem(PW_KEY, pw);
+  if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
+  btn.disabled = true;
+  box.hidden = false;
+  box.innerHTML = "<p class='hint'>Buscando forma, confronto e escalações…</p>";
+  try {
+    const r = await fetch("/api/analise", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-App-Password": pw },
+      body: JSON.stringify({ event_id: eid }),
+    });
+    const d = await r.json();
+    if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
+    box.innerHTML = analiseHTML(d);
+  } catch (e) {
+    box.innerHTML = `<p class='hint'>Falha de rede: ${e.message}</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function formaLinha(b) {
+  const f = (b && b.forma) || [];
+  if (!f.length) return "<span class='hint'>sem dados</span>";
+  return f.map((g) => {
+    const r = g.resultado || "·";
+    return `<span class="res res-${r}" title="${g.mando} vs ${g.adversario || ""} · ${g.data || ""}">${r} ${g.placar || ""}</span>`;
+  }).join("");
+}
+
+function escalacaoBloco(nome, b) {
+  const e = b && b.escalacao;
+  if (!e || !(e.titulares || []).length) return `<div class="esc"><p class="meta">${nome}</p><span class="hint">escalação indisponível</span></div>`;
+  const xi = e.titulares.map((t) => `${t.nome}${t.pos ? " (" + t.pos + ")" : ""}`).join(" · ");
+  return `<div class="esc"><p class="meta">${nome} — ${e.formacao || "?"} <span class="hint">(último jogo${e.vs ? " vs " + e.vs : ""})</span></p><p class="xi">${xi}</p></div>`;
+}
+
+function analiseHTML(d) {
+  const h2h = (d.h2h || []).length
+    ? d.h2h.map((g) => `<span class="chip">${g.data || ""} ${g.adversario || ""} ${g.placar || ""} (${g.resultado || "?"})</span>`).join("")
+    : "<span class='hint'>sem confronto direto registrado</span>";
+  return `
+    <div class="resbloco anabloco">
+      <div class="tip">${d.comentario}</div>
+      <p class="meta">Forma recente (mais recente à esquerda)</p>
+      <div class="formarow"><span class="forl">${d.casa}</span>${formaLinha(d.blocos.casa)}</div>
+      <div class="formarow"><span class="forl">${d.fora}</span>${formaLinha(d.blocos.fora)}</div>
+      <p class="meta" style="margin-top:.8rem">Provável escalação</p>
+      ${escalacaoBloco(d.casa, d.blocos.casa)}
+      ${escalacaoBloco(d.fora, d.blocos.fora)}
+      <p class="meta" style="margin-top:.8rem">Confronto direto</p>
+      <div class="chips">${h2h}</div>
+    </div>`;
 }
 
 function picks(list, intervalos) {
