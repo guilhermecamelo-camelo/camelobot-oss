@@ -1,0 +1,113 @@
+/* ============================================================
+   OSPA Design Tokens — drop-in portável
+   Fonte canônica: references/cores.md
+   Uso: importe ou cole o :root num build web. As fontes vêm do
+   Google Fonts (Manrope + IBM Plex Serif) — veja o <link> abaixo.
+   ============================================================ */
+
+/* Fontes (cole no <head>):
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:wght@300&family=Manrope:wght@300;500&display=swap" rel="stylesheet">
+*/
+
+:root {
+  /* ── Cor · institucional (base neutra, sempre) ── */
+  --ospa-preto: #191919;        /* texto principal, logo sobre claro */
+  --ospa-branco: #F8F8F8;       /* fundo padrão, logo sobre escuro */
+  --ospa-lua-nova: #F6F5F3;     /* fundo alternativo, cards, seções */
+  --ospa-marfim: #E5E4E1;       /* destaque suave, separadores */
+  --ospa-pedra-clara: #CCC8C4;  /* bordas, elementos secundários */
+
+  /* ── Cor · cinzas (hierarquia tipográfica) ── */
+  --ospa-cinza-01: #DCDCDC;     /* bordas leves, divisores */
+  --ospa-cinza-02: #929292;     /* texto terciário, placeholders */
+  --ospa-cinza-03: #727272;     /* texto secundário, legendas */
+  --ospa-cinza-04: #292929;     /* texto de alta ênfase (alt. ao preto) */
+
+  /* ── Cor · cores de vertical — USO EXCLUSIVO EM GRÁFICOS ──
+     NÃO use em material geral (botões, títulos, fundos). Servem só para
+     distinguir verticais dentro de uma visualização de dados.
+     Material geral é neutro: Preto + cinzas. ── */
+  /* OSPA Architecture — amarelo */
+  --ospa-arq-escuro: #EEA200;
+  --ospa-arq-medio: #FFD873;
+  --ospa-arq-claro: #FEE7B1;
+  /* OSPA Place — verde */
+  --ospa-place-escuro: #1B4643;
+  --ospa-place-medio-escuro: #195E53;
+  --ospa-place-medio: #1A7A69;
+  --ospa-place-claro: #85B6A3;
+  /* Instituto Cidades Responsivas — lilás */
+  --ospa-instituto-escuro: #311760;
+  --ospa-instituto-medio: #7985FF;
+  --ospa-instituto-claro: #D1DAFF;
+  /* OSPA Capital / urbe.me — azul */
+  --ospa-capital-escuro: #082844;
+  --ospa-capital-medio-escuro: #25476C;
+  --ospa-capital-medio: #536E83;
+  --ospa-capital-claro: #9CB2BF;
+  /* Comunidade / Arquitetura — rosa */
+  --ospa-comunidade: #EA4172;
+
+  /* ── Cor · paleta de dados/mapas (SÓ dentro de gráficos, nunca marca) ── */
+  --ospa-mapa-verde-escuro: #055949;   --ospa-mapa-verde-medio: #04A581;   --ospa-mapa-verde-claro: #C4F5D8;
+  --ospa-mapa-laranja-escuro: #84240C; --ospa-mapa-laranja-medio: #FE7948; --ospa-mapa-laranja-claro: #FFDFD1;
+  --ospa-mapa-amarelo-escuro: #EEA200; --ospa-mapa-amarelo-medio: #FFD873; --ospa-mapa-amarelo-claro: #FEE7B1;
+  --ospa-mapa-lilas-escuro: #311760;   --ospa-mapa-lilas-medio: #7985FF;   --ospa-mapa-lilas-claro: #D1DAFF;
+  --ospa-mapa-rosa-escuro: #973B64;    --ospa-mapa-rosa-medio: #FFB0A9;    --ospa-mapa-rosa-claro: #FFD3B4;
+  --ospa-mapa-azul-escuro: #2487A2;    --ospa-mapa-azul-medio: #84D9ED;    --ospa-mapa-azul-claro: #CEEDF0;
+
+  /* ── Semânticos (aponte estes na sua UI; troque o acento conforme a vertical) ── */
+  --ospa-bg: var(--ospa-lua-nova);
+  --ospa-bg-card: var(--ospa-branco);
+  --ospa-bg-escuro: var(--ospa-preto);
+  --ospa-text: var(--ospa-preto);
+  --ospa-text-secundario: var(--ospa-cinza-03);
+  --ospa-text-invert: var(--ospa-branco);
+  --ospa-borda: var(--ospa-cinza-01);
+  /* Destaque em material geral é NEUTRO (peso de fonte + Preto), não cor de vertical. */
+  --ospa-realce: var(--ospa-preto);
+
+  /* ── Tipografia ── */
+  --ospa-font-sans: "Manrope", system-ui, sans-serif;
+  --ospa-font-serif: "IBM Plex Serif", Georgia, serif;
+  --ospa-peso-leve: 300;   /* Light — corpo, título base */
+  --ospa-peso-medio: 500;  /* Medium — destaques, números, texto sobre escuro */
+}
+
+/* ── Padrões de marca (opcionais, mas convenientes) ── */
+
+/* Base de página OSPA */
+.ospa-base {
+  background: var(--ospa-bg);
+  color: var(--ospa-text);
+  font-family: var(--ospa-font-sans);
+  font-weight: var(--ospa-peso-leve);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Título de dois pesos (assinatura): destaque por PESO, não por cor.
+   Uso: <h1 class="ospa-titulo">Parte leve <span class="m">parte forte</span></h1> */
+.ospa-titulo {
+  font-family: var(--ospa-font-sans);
+  font-weight: var(--ospa-peso-leve);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.ospa-titulo .m { font-weight: var(--ospa-peso-medio); }
+
+/* Subtítulo / header de seção — único lugar do serif */
+.ospa-subtitulo {
+  font-family: var(--ospa-font-serif);
+  font-weight: var(--ospa-peso-leve);
+  color: var(--ospa-text);
+}
+
+/* Seção em fundo escuro (divisores, capas) */
+.ospa-escuro {
+  background: var(--ospa-bg-escuro);
+  color: var(--ospa-text-invert);
+}
+.ospa-escuro .ospa-subtitulo { color: var(--ospa-pedra-clara); }
