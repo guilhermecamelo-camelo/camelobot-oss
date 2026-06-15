@@ -53,6 +53,14 @@ avanço costumam ter mais volume (preço mais confiável) que o de jogo único.
 Quando houver histórico de preço, olhar **movimento de linha**: estabilidade na
 janela de divulgação de elenco é sinal de que nada surpreendeu o mercado.
 
+**Atalho automatizado (`scripts/mercados.py`):** em vez de coletar à mão, rodar
+`python3 scripts/mercados.py --casa "<Time A>" --fora "<Time B>" --bolao {ospa|ifood} [--zebra-fora] [--run]`.
+Ele puxa o 1X2 **limpo** do Polymarket (sem auth) e o over/under 2.5 de consenso
+das casas via The Odds API, e monta o comando do `analise.py` já com os
+`--mkt-*`. A chave da The Odds API vem da env `ODDS_API_KEY` (nunca no código);
+sem ela, traz só o 1X2 e deixa o over2.5 a definir. É só uma camada de coleta —
+não altera a engine.
+
 ### 3. Calibrar os xG a partir do mercado (não chutar)
 Em vez de adivinhar os xG, **deixe o script resolvê-los** a partir do 1X2 do
 mercado preditivo (modo `--mkt-*`). A calibração inverte o modelo: encontra os

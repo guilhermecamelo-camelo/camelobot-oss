@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""
+mercados.py — coleta âncoras de mercado para alimentar o analise.py.
+
+Implementa as etapas 1-2 do fluxo da skill de forma reproduzível:
+  - 1X2 limpo (sem overround) do Polymarket  -> --mkt-casa/--mkt-empate/--mkt-fora
+  - Over/Under 2.5 de consenso das casas via The Odds API -> --mkt-over25
+
+NÃO toca na engine (analise.py). Só busca números e monta o comando.
+
+Uso:
+  python scripts/mercados.py --casa "Uruguay" --fora "Saudi Arabia"
+  python scripts/mercados.py --casa Uruguay --fora "Saudi Arabia" --bolao ospa --zebra-fora --run
+
+Segredo:
+  A chave da The Odds API é lida de ODDS_API_KEY (env). NUNCA é gravada em disco.
+  Sem a chave, o script ainda traz o 1X2 do Polymarket e deixa o over2.5 a definir.
+
+Fontes:
+  - Polymarket Gamma API (público, sem auth): https://gamma-api.polymarket.com
+  - The Odds API (precisa de chave): https://api.the-odds-api.com/v4
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+PM_SEARCH = "https://gamma-api.polymarket.com/public-search"
+ODDS_BASE = "https://api.the-odds-api.com/v4"
+
+
+def _get(url):
+    # User-Agent de navegador: o WAF do Polymarket rejeita o default Python-urllib (403).
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ospa-skills mercados.py)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8")), dict(r.headers)
+
+
+def _norm(s):
+    return (s or "").lower()
+
+
+def polymarket_1x2(casa, fora):
+    """Retorna (p_casa, p_empate, p_fora) limpos do Polymarket, ou None."""
+    q = urllib.parse.urlencode({"q": f"{casa} {fora}", "limit_per_type": 8})
+    data, _ = _get(f"{PM_SEARCH}?{q}")
+    events = data.get("events") or []
+    ev = None
+    for e in events:
+        t = _norm(e.get("title"))
+        if _norm(casa).split()[0] in t and _norm(fora).split()[0] in t and not e.get("closed", True):
+            ev = e
+            break
+    if not ev:
+        return None, None
+    p = {"casa": None, "empate": None, "fora": None}
+    for m in ev.get("markets") or []:
+        qtext = _norm(m.get("question"))
+        prices = m.get("outcomePrices")
+        if isinstance(prices, str):
+            prices = json.loads(prices)
+        if not prices:
+            continue
+        yes = float(prices[0])  # outcomes = ["Yes","No"] -> P(evento) = Yes
+        if "draw" in qtext or "empate" in qtext:
+            p["empate"] = yes
+        elif _norm(casa).split()[0] in qtext:
+            p["casa"] = yes
+        elif _norm(fora).split()[0] in qtext:
+            p["fora"] = yes
+    if None in p.values():
+        return None, ev.get("title")
+    s = p["casa"] + p["empate"] + p["fora"]
+    return (p["casa"] / s, p["empate"] / s, p["fora"] / s), ev.get("title")
+
+
+def oddsapi_over25(casa, fora, sport, regions):
+    """Retorna P(over 2.5) limpo (média entre casas), ou None se sem chave/jogo."""
+    key = os.environ.get("ODDS_API_KEY")
+    if not key:
+        return None, "ODDS_API_KEY não definida no ambiente"
+    q = urllib.parse.urlencode({
+        "apiKey": key, "regions": regions, "markets": "totals", "oddsFormat": "decimal",
+    })
+    data, hdr = _get(f"{ODDS_BASE}/sports/{sport}/odds?{q}")
+    rem = hdr.get("x-requests-remaining")
+    ev = None
+    for e in data:
+        names = _norm(e.get("home_team")) + " " + _norm(e.get("away_team"))
+        if _norm(casa).split()[0] in names and _norm(fora).split()[0] in names:
+            ev = e
+            break
+    if not ev:
+        return None, f"jogo não encontrado em {sport} (reqs restantes: {rem})"
+    overs = []
+    for bk in ev.get("bookmakers", []):
+        for mk in bk.get("markets", []):
+            if mk["key"] != "totals":
+                continue
+            o = {x["name"]: x for x in mk["outcomes"] if abs(x.get("point", 0) - 2.5) < 1e-6}
+            if "Over" in o and "Under" in o:
+                po, pu = 1 / o["Over"]["price"], 1 / o["Under"]["price"]
+                overs.append(po / (po + pu))
+    if not overs:
+        return None, "sem linha de totals 2.5"
+    return sum(overs) / len(overs), f"{len(overs)} casas (reqs restantes: {rem})"
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Coleta âncoras de mercado (Polymarket 1X2 + over2.5)")
+    ap.add_argument("--casa", required=True, help="time mandante / 1º citado")
+    ap.add_argument("--fora", required=True, help="time visitante / 2º citado")
+    ap.add_argument("--sport", default="soccer_fifa_world_cup", help="sport key da The Odds API")
+    ap.add_argument("--regions", default="eu,uk", help="regiões de casas (The Odds API)")
+    ap.add_argument("--bolao", default="ospa", help="passado adiante ao analise.py")
+    ap.add_argument("--zebra-casa", action="store_true")
+    ap.add_argument("--zebra-fora", action="store_true")
+    ap.add_argument("--run", action="store_true", help="já executa o analise.py com as âncoras")
+    args = ap.parse_args()
+
+    p1x2, pm_title = polymarket_1x2(args.casa, args.fora)
+    if not p1x2:
+        print(f"[Polymarket] não consegui o 1X2 limpo (evento: {pm_title}).", file=sys.stderr)
+        sys.exit(2)
+    pc, pe, pf = p1x2
+    print(f"[Polymarket] {pm_title}", file=sys.stderr)
+    print(f"  1X2 limpo -> {args.casa} {pc:.3f} | empate {pe:.3f} | {args.fora} {pf:.3f}", file=sys.stderr)
+
+    over, info = oddsapi_over25(args.casa, args.fora, args.sport, args.regions)
+    if over is not None:
+        print(f"[The Odds API] over/under 2.5 -> P(over)={over:.3f}  [{info}]", file=sys.stderr)
+    else:
+        print(f"[The Odds API] over2.5 indisponível: {info}", file=sys.stderr)
+
+    flags = [
+        "--mkt-casa", f"{pc:.3f}", "--mkt-empate", f"{pe:.3f}", "--mkt-fora", f"{pf:.3f}",
+    ]
+    if over is not None:
+        flags += ["--mkt-over25", f"{over:.3f}"]
+    flags += ["--bolao", args.bolao]
+    if args.zebra_casa:
+        flags.append("--zebra-casa")
+    if args.zebra_fora:
+        flags.append("--zebra-fora")
+
+    analise = Path(__file__).with_name("analise.py")
+    cmd = [sys.executable, str(analise)] + flags + ["--incerteza"]
+    print("\n# comando pronto:", file=sys.stderr)
+    print("python3 scripts/analise.py " + " ".join(flags) + " --incerteza")
+
+    if args.run:
+        print("", file=sys.stderr)
+        subprocess.run(cmd)
+
+
+if __name__ == "__main__":
+    main()

@@ -11,6 +11,10 @@ evals/runs/
 evals/loop_stdout.json
 evals/loop_stderr.log
 
+# Segredos (ex.: ODDS_API_KEY) — nunca versionar
+.env
+*.env
+
 # OS / Windows cruft
 *:Zone.Identifier
 .DS_Store
