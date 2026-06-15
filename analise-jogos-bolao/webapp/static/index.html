@@ -19,59 +19,34 @@
   <header>
     <p class="kicker">Bolão da Copa · OSPA</p>
     <h1>Palpites por <span class="m">valor esperado</span></h1>
-    <p class="sub">Mercado real (Polymarket + casas), modelo estatístico e a melhor jogada sob a regra do bolão.</p>
+    <p class="sub">Escolha o dia, abra o jogo e gere o palpite — mercado real, modelo e a melhor jogada sob a regra do bolão.</p>
   </header>
 
   <main>
-    <section class="card" id="form-card">
-      <label class="field">
-        <span>Pedido (linguagem natural)</span>
-        <input id="q" type="text" inputmode="text"
-               placeholder="ex.: placar pra Uruguai x Arábia no OSPA, tô atrás">
-      </label>
-
-      <details id="adv">
-        <summary>ou preencher manualmente</summary>
-        <div class="grid2">
-          <label class="field"><span>Casa</span><input id="casa" placeholder="Uruguay"></label>
-          <label class="field"><span>Fora</span><input id="fora" placeholder="Saudi Arabia"></label>
-        </div>
-        <div class="grid2">
-          <label class="field"><span>Bolão</span>
-            <select id="bolao"><option value="ospa">OSPA</option><option value="ifood">iFood</option></select>
-          </label>
-          <label class="field"><span>Estratégia</span>
-            <select id="estrategia">
-              <option value="neutro">Neutra</option>
-              <option value="lider">Liderando</option>
-              <option value="atras">Atrás</option>
-            </select>
-          </label>
-        </div>
-        <p class="hint">Odds manuais (se não houver mercado): casa / empate / fora / over2.5</p>
-        <div class="grid4">
-          <input id="odd_casa" inputmode="decimal" placeholder="1.50">
-          <input id="odd_empate" inputmode="decimal" placeholder="4.20">
-          <input id="odd_fora" inputmode="decimal" placeholder="7.00">
-          <input id="over25" inputmode="decimal" placeholder="0.44">
-        </div>
-      </details>
-
-      <label class="field" id="pw-field">
-        <span>Senha</span>
-        <input id="pw" type="password" placeholder="senha do app" autocomplete="current-password">
-      </label>
-
-      <button id="go">Prever</button>
+    <section class="card" id="ctrl">
+      <div class="grid3">
+        <label class="field"><span>Bolão</span>
+          <select id="bolao"><option value="ospa">OSPA</option><option value="ifood">iFood</option></select>
+        </label>
+        <label class="field"><span>Estratégia</span>
+          <select id="estrategia">
+            <option value="neutro">Neutra</option>
+            <option value="lider">Liderando</option>
+            <option value="atras">Atrás</option>
+          </select>
+        </label>
+        <label class="field"><span>Senha</span>
+          <input id="pw" type="password" placeholder="senha do app" autocomplete="current-password">
+        </label>
+      </div>
     </section>
 
-    <section id="status" class="status" hidden></section>
-    <section id="result" hidden></section>
-
     <section class="card" id="jogos-card">
-      <p class="secao">Jogos da Copa</p>
-      <button id="hoje-btn" class="secundario">Gerar palpites dos jogos de hoje</button>
-      <div id="palpites-hoje"></div>
+      <div class="daynav">
+        <button id="prev" class="nav" aria-label="dia anterior">‹</button>
+        <p class="secao" id="dia-label">Carregando…</p>
+        <button id="next" class="nav" aria-label="próximo dia">›</button>
+      </div>
       <div id="jogos-lista" class="lista"></div>
     </section>
   </main>
