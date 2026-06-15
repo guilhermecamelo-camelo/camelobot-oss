@@ -1,0 +1,12 @@
+{
+  "name": "Palpites de Bolão",
+  "short_name": "Bolão",
+  "description": "Palpites de placar por valor esperado para bolões de futebol.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1b2b",
+  "theme_color": "#0b1b2b",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

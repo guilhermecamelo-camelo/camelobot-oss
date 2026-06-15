@@ -1,0 +1,125 @@
+"""Camada de IA (Haiku) — fina e aditiva. A matemática NUNCA passa por aqui.
+
+Duas funções:
+  - parse_query(text): linguagem natural -> {casa, fora, bolao, estrategia}
+  - explain(resultado, estrategia): números -> 'tip' em prosa (1-3 frases)
+
+Fallback obrigatório: sem ANTHROPIC_API_KEY (ou em erro/refusal) ambas degradam
+graciosamente — parse_query devolve None (o front cai no formulário) e explain
+devolve um texto de template. O LLM é opcional, não dependência dura.
+
+SDK: anthropic. Modelo: claude-haiku-4-5 (Haiku 4.5 não suporta o parâmetro
+'effort', então não o enviamos). Structured output via output_config.format.
+"""
+import json
+import os
+
+MODEL = "claude-haiku-4-5"
+
+_PARSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "casa": {"type": "string", "description": "time mandante / 1º citado, em inglês se possível"},
+        "fora": {"type": "string", "description": "time visitante / 2º citado, em inglês se possível"},
+        "bolao": {"type": "string", "enum": ["ospa", "ifood"]},
+        "estrategia": {"type": "string", "enum": ["lider", "atras", "neutro"],
+                        "description": "lider=jogar baixa variância; atras=buscar variância/zebra; neutro=padrão"},
+    },
+    "required": ["casa", "fora", "bolao", "estrategia"],
+    "additionalProperties": False,
+}
+
+
+def _client():
+    """Retorna um client Anthropic, ou None se não houver chave."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+    try:
+        import anthropic
+    except ImportError:
+        return None
+    return anthropic.Anthropic()
+
+
+def parse_query(text: str):
+    """Extrai {casa, fora, bolao, estrategia} de um pedido em PT. None se indisponível."""
+    client = _client()
+    if client is None:
+        return None
+    try:
+        resp = client.messages.create(
+            model=MODEL,
+            max_tokens=400,
+            system=(
+                "Você extrai parâmetros de pedidos de palpite de bolão de futebol. "
+                "Identifique os dois times do confronto (devolva nomes em inglês quando "
+                "reconhecer a seleção, ex.: 'Uruguai'->'Uruguay', 'Arábia Saudita'->'Saudi Arabia'). "
+                "bolao: 'ospa' por padrão, 'ifood' só se citado. estrategia: 'atras' se o "
+                "usuário diz que está perdendo/atrás/precisa de variância; 'lider' se está "
+                "liderando; senão 'neutro'."
+            ),
+            messages=[{"role": "user", "content": text}],
+            output_config={"format": {"type": "json_schema", "schema": _PARSE_SCHEMA}},
+        )
+        if resp.stop_reason == "refusal":
+            return None
+        raw = next((b.text for b in resp.content if b.type == "text"), None)
+        if not raw:
+            return None
+        data = json.loads(raw)
+        if not data.get("casa") or not data.get("fora"):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def _template_tip(resultado: dict, estrategia: str) -> str:
+    """Tip de fallback (sem LLM) montado por template a partir dos números."""
+    casa = resultado["casa"]
+    fora = resultado["fora"]
+    ospa = resultado["ospa"][0] if resultado.get("ospa") else None
+    ifood = resultado["ifood"][0] if resultado.get("ifood") else None
+    p = resultado["mercados"]
+    partes = []
+    if ospa:
+        partes.append(f"No bolão OSPA, o maior EV é {ospa['placar']} (EV {ospa['ev']:.1f}).")
+    if ifood:
+        partes.append(f"No iFood, {ifood['placar']} (EV {ifood['ev']:.1f}).")
+    partes.append(
+        f"1X2: {casa} {p['casa']*100:.0f}% / empate {p['empate']*100:.0f}% / {fora} {p['fora']*100:.0f}%."
+    )
+    if estrategia == "atras":
+        partes.append("Como você está atrás, considere cravar uma zebra exata: paga mais e descola do pelotão.")
+    elif estrategia == "lider":
+        partes.append("Liderando, jogue baixa variância: vá no placar de maior EV.")
+    return " ".join(partes)
+
+
+def explain(resultado: dict, estrategia: str) -> str:
+    """Gera o tip em prosa. Fallback para template se LLM indisponível."""
+    client = _client()
+    if client is None:
+        return _template_tip(resultado, estrategia)
+    try:
+        resp = client.messages.create(
+            model=MODEL,
+            max_tokens=300,
+            system=(
+                "Você é um analista de bolão. Em 1-3 frases curtas e diretas (PT-BR), "
+                "recomende o palpite, citando o placar de maior EV de cada bolão presente "
+                "e a nuance de estratégia de torneio: quem lidera joga baixa variância "
+                "(placar de favorito de maior EV); quem está atrás busca variância "
+                "(cravar zebra paga mais). Não invente números — use só os fornecidos."
+            ),
+            messages=[{
+                "role": "user",
+                "content": f"Estratégia do usuário: {estrategia}\nDados (JSON):\n{json.dumps(resultado, ensure_ascii=False)}",
+            }],
+        )
+        if resp.stop_reason == "refusal":
+            return _template_tip(resultado, estrategia)
+        txt = next((b.text for b in resp.content if b.type == "text"), None)
+        return txt.strip() if txt else _template_tip(resultado, estrategia)
+    except Exception:
+        return _template_tip(resultado, estrategia)

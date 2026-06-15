@@ -1,0 +1,19 @@
+# Deploy do web app no Render (free tier). Conecte o repo no GitHub e o Render
+# lê este arquivo (Blueprint). Defina os secrets no painel: ODDS_API_KEY,
+# ANTHROPIC_API_KEY (opcional — sem ela o app cai em forms+template) e APP_PASSWORD.
+services:
+  - type: web
+    name: bolao-palpites
+    runtime: python
+    rootDir: analise-jogos-bolao
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: uvicorn webapp.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: ODDS_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        sync: false

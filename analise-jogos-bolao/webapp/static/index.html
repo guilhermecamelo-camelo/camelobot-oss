@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1b2b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Bolão — Palpites</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>⚽ Palpites de Bolão</h1>
+    <p class="sub">Mercado real (Polymarket + casas) → modelo → melhor EV</p>
+  </header>
+
+  <main>
+    <section class="card" id="form-card">
+      <label class="field">
+        <span>Pedido (linguagem natural)</span>
+        <input id="q" type="text" inputmode="text"
+               placeholder="ex.: placar pra Uruguai x Arábia no OSPA, tô atrás">
+      </label>
+
+      <details id="adv">
+        <summary>ou preencher manualmente</summary>
+        <div class="grid2">
+          <label class="field"><span>Casa</span><input id="casa" placeholder="Uruguay"></label>
+          <label class="field"><span>Fora</span><input id="fora" placeholder="Saudi Arabia"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Bolão</span>
+            <select id="bolao"><option value="ospa">OSPA</option><option value="ifood">iFood</option></select>
+          </label>
+          <label class="field"><span>Estratégia</span>
+            <select id="estrategia">
+              <option value="neutro">Neutra</option>
+              <option value="lider">Liderando</option>
+              <option value="atras">Atrás</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint">Odds manuais (se não houver mercado): casa / empate / fora / over2.5</p>
+        <div class="grid4">
+          <input id="odd_casa" inputmode="decimal" placeholder="1.50">
+          <input id="odd_empate" inputmode="decimal" placeholder="4.20">
+          <input id="odd_fora" inputmode="decimal" placeholder="7.00">
+          <input id="over25" inputmode="decimal" placeholder="0.44">
+        </div>
+      </details>
+
+      <label class="field" id="pw-field">
+        <span>Senha</span>
+        <input id="pw" type="password" placeholder="senha do app" autocomplete="current-password">
+      </label>
+
+      <button id="go">Prever</button>
+    </section>
+
+    <section id="status" class="status" hidden></section>
+    <section id="result" hidden></section>
+  </main>
+
+  <footer><span id="health"></span></footer>
+  <script src="/app.js"></script>
+</body>
+</html>
