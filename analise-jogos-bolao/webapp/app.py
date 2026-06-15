@@ -7,8 +7,11 @@ cache. Camada Haiku (ai.py) é opcional. Auth por senha compartilhada.
 Rodar local:  uvicorn webapp.app:app --reload   (cwd = raiz da skill)
 Deploy:       uvicorn webapp.app:app --host 0.0.0.0 --port $PORT
 """
+import json
 import os
 import sys
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # Carrega ~/ospa-skills/analise-jogos-bolao/.env automaticamente (se existir).
@@ -163,6 +166,94 @@ def predict(req: PredictReq, x_app_password: str | None = Header(default=None)):
         fonte = f"Polymarket — {mkt['fonte']}" + (f"; over2.5 {mkt['over_info']}" if mkt["over25"] is not None else "")
 
     return _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte)
+
+
+# ── Calendário da Copa (ESPN, sem chave) ──────────────────────────────────
+ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard"
+ESPN_RANGE = "20260611-20260720"  # grupos + início do mata-mata; KO entra conforme o chaveamento
+BRT = timezone(timedelta(hours=-3))
+_STATE = {"pre": "agendado", "in": "ao vivo", "post": "encerrado"}
+
+
+def _espn_schedule():
+    """Lista os jogos da Copa (cache 1h). Retorna lista de dicts ordenada por data/hora."""
+    cached = cache.get("espn:schedule", 3600)
+    if cached is not None:
+        return cached
+    url = f"{ESPN_SB}?dates={ESPN_RANGE}&limit=500"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ospa-skills webapp)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    jogos = []
+    for ev in data.get("events", []):
+        comp = (ev.get("competitions") or [{}])[0]
+        cs = comp.get("competitors", [])
+        if len(cs) != 2:
+            continue
+        home = next((c for c in cs if c.get("homeAway") == "home"), cs[0])
+        away = next((c for c in cs if c.get("homeAway") == "away"), cs[1])
+        st = ev.get("status", {}).get("type", {})
+        state = st.get("state", "pre")
+        try:
+            dt = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(BRT)
+            data_iso, hora = dt.strftime("%Y-%m-%d"), dt.strftime("%H:%M")
+        except Exception:
+            data_iso, hora = (ev.get("date", "")[:10], "")
+        placar = None
+        if state in ("in", "post"):
+            placar = f"{home.get('score','?')}–{away.get('score','?')}"
+        jogos.append({
+            "data": data_iso, "hora": hora,
+            "casa": home.get("team", {}).get("displayName", "?"),
+            "fora": away.get("team", {}).get("displayName", "?"),
+            "estado": _STATE.get(state, state), "placar": placar,
+        })
+    jogos.sort(key=lambda j: (j["data"], j["hora"]))
+    cache.put("espn:schedule", jogos)
+    return jogos
+
+
+@app.get("/api/jogos")
+def jogos():
+    js = _espn_schedule()
+    hoje = date.today().isoformat()
+    dias: dict[str, list] = {}
+    for j in js:
+        dias.setdefault(j["data"], []).append(j)
+    return {
+        "hoje": hoje,
+        "dias": [{"data": d, "jogos": dias[d]} for d in sorted(dias)],
+    }
+
+
+def _pick_compacto(casa: str, fora: str):
+    """Palpite compacto (sem incerteza, sem tip LLM) para a lista de hoje."""
+    mkt = _fetch_market(casa, fora)
+    if mkt is None:
+        return {"casa": casa, "fora": fora, "erro": "sem mercado no Polymarket"}
+    p_casa, p_empate, p_fora = mkt["p_casa"], mkt["p_empate"], mkt["p_fora"]
+    s = p_casa + p_empate + p_fora
+    p_casa, p_empate, p_fora = p_casa / s, p_empate / s, p_fora / s
+    xg_casa, xg_fora = calibrar_xg(p_casa, p_empate, p_fora, mkt["over25"], RHO)
+    M = matriz_dc(xg_casa, xg_fora, RHO)
+    zebra_fn = (lambda r: r[1] > r[0]) if p_casa >= p_fora else (lambda r: r[0] > r[1])
+    top = {b: melhor_palpite(M, REGRAS[b], zebra_fn)[0] for b in REGRAS}
+    return {
+        "casa": casa, "fora": fora,
+        "ospa": f"{top['ospa'][0][0]}x{top['ospa'][0][1]}",
+        "ifood": f"{top['ifood'][0][0]}x{top['ifood'][0][1]}",
+        "c1x2": [round(p_casa, 2), round(p_empate, 2), round(p_fora, 2)],
+        "over25": round(mkt["over25"], 2) if mkt["over25"] is not None else None,
+    }
+
+
+@app.post("/api/palpites-hoje")
+def palpites_hoje(req: dict | None = None, x_app_password: str | None = Header(default=None)):
+    _check_auth(x_app_password)
+    dia = (req or {}).get("data") or date.today().isoformat()
+    js = [j for j in _espn_schedule() if j["data"] == dia and j["estado"] != "encerrado"]
+    picks = [_pick_compacto(j["casa"], j["fora"]) for j in js]
+    return {"data": dia, "total": len(js), "palpites": picks}
 
 
 @app.get("/api/health")

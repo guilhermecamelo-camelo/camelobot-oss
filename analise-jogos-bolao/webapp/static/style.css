@@ -128,6 +128,42 @@ button:disabled { opacity: .45; }
   padding: .4rem .7rem; border-radius: 999px; font-size: .8rem;
   font-variant-numeric: tabular-nums;
 }
+/* Seção "Jogos da Copa" */
+.secao {
+  font-family: var(--ospa-font-serif); font-weight: var(--ospa-peso-leve);
+  font-size: 1.1rem; margin: 0 0 .9rem;
+}
+/* Botão secundário: contorno neutro (não a seção escura do primário) */
+.secundario {
+  background: var(--ospa-branco); color: var(--ospa-preto);
+  border: 1px solid var(--ospa-preto); margin: 0 0 1rem;
+}
+.lista { margin-top: .4rem; }
+.dia {
+  font-size: .76rem; color: var(--ospa-text-secundario);
+  margin: 1.1rem 0 .4rem; padding-bottom: .25rem;
+  border-bottom: 1px solid var(--ospa-borda); letter-spacing: .02em;
+}
+.dia.hoje { color: var(--ospa-preto); font-weight: var(--ospa-peso-medio); }
+.jogo {
+  display: grid; grid-template-columns: 3.2rem 1fr auto; gap: .5rem;
+  align-items: baseline; padding: .4rem 0; font-size: .9rem;
+}
+.jogo .h { color: var(--ospa-text-secundario); font-variant-numeric: tabular-nums; font-size: .8rem; }
+.jogo .vs { color: var(--ospa-text-secundario); }
+.jogo .est { color: var(--ospa-text-secundario); font-size: .76rem; text-align: right; }
+.jogo .est.aovivo { color: var(--ospa-preto); font-weight: var(--ospa-peso-medio); }
+/* Cartões compactos de palpite do dia */
+.phoje { margin-bottom: 1rem; }
+.phoje .ph {
+  display: grid; grid-template-columns: 1fr auto auto; gap: .6rem;
+  align-items: baseline; padding: .55rem 0; border-bottom: 1px solid var(--ospa-borda);
+}
+.phoje .ph .conf { font-weight: var(--ospa-peso-medio); font-variant-numeric: tabular-nums; }
+.phoje .ph .lab { color: var(--ospa-text-secundario); font-size: .76rem; }
+.phoje .ph .pk { font-weight: var(--ospa-peso-medio); font-variant-numeric: tabular-nums; }
+.phoje .semmkt { color: var(--ospa-cinza-02); }
+
 footer {
   text-align: center; color: var(--ospa-text-secundario); font-size: .72rem;
   padding: .6rem; max-width: 680px; margin: 0 auto;
