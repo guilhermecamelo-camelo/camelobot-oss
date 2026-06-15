@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Skill build artifacts
+*.skill
+
+# Eval run outputs (the eval set itself IS tracked; its run logs/artifacts are not)
+evals/runs/
+evals/loop_stdout.json
+evals/loop_stderr.log
+
+# OS / Windows cruft
+*:Zone.Identifier
+.DS_Store

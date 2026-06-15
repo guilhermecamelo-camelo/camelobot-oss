@@ -1,0 +1,12 @@
+data,grupo,nome,odd_casa,odd_empate,odd_fora,over25,gols_casa,gols_fora,odds_fonte
+2026-06-11,A,Mexico x Africa do Sul,1.95,3.40,4.10,0.50,2,0,estimada
+2026-06-12,A,Coreia do Sul x Rep Tcheca,2.70,3.20,2.65,0.52,2,1,estimada
+2026-06-12,B,Canada x Bosnia,2.10,3.30,3.55,0.50,1,1,estimada
+2026-06-12,D,EUA x Paraguai,2.05,3.30,3.70,0.52,4,1,estimada
+2026-06-13,B,Catar x Suica,4.30,3.60,1.80,0.52,1,1,estimada
+2026-06-13,C,Brasil x Marrocos,1.70,3.60,5.20,0.50,1,1,estimada
+2026-06-14,C,Haiti x Escocia,6.50,4.10,1.55,0.48,0,1,estimada
+2026-06-14,E,Alemanha x Curacao,1.06,13.0,41.0,0.78,7,1,estimada
+2026-06-14,F,Holanda x Japao,1.95,3.60,4.00,0.62,2,2,estimada
+2026-06-14,E,Costa do Marfim x Equador,2.35,3.10,3.25,0.48,1,0,estimada
+2026-06-14,F,Suecia x Tunisia,1.72,3.70,5.00,0.58,5,1,estimada

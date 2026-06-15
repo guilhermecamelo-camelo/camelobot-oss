@@ -1,0 +1,17 @@
+[
+  { "query": "que placar coloco no bolão pra Brasil x Marrocos", "should_trigger": true },
+  { "query": "roda o palpite de Alemanha x Curacao", "should_trigger": true },
+  { "query": "qual o resultado mais provável de Holanda x Japao", "should_trigger": true },
+  { "query": "testa minhas previsões contra os resultados", "should_trigger": true },
+  { "query": "quanto vai dar Catar x Suica", "should_trigger": true },
+  { "query": "qual a melhor jogada pro bolão da Copa hoje", "should_trigger": true },
+  { "query": "me dá um prognóstico de Suecia x Tunisia", "should_trigger": true },
+  { "query": "calibra o modelo com os jogos que já tiveram resultado", "should_trigger": true },
+  { "query": "que placar exato vale mais no bolão do iFood pra EUA x Paraguai", "should_trigger": true },
+  { "query": "resumo do jogo de ontem", "should_trigger": false },
+  { "query": "quem ganhou Brasil x Marrocos", "should_trigger": false },
+  { "query": "história da seleção belga", "should_trigger": false },
+  { "query": "quantos gols o Haaland fez na carreira", "should_trigger": false },
+  { "query": "qual o horário do jogo da Alemanha amanhã", "should_trigger": false },
+  { "query": "traduz as regras do bolão pro inglês", "should_trigger": false }
+]
