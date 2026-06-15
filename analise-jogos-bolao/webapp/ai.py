@@ -15,6 +15,9 @@ import json
 import os
 
 MODEL = "claude-haiku-4-5"
+# Trava de custo: este app só pode usar Haiku. Se alguém trocar o modelo por um
+# mais caro, o import falha alto e cedo em vez de gerar custo silencioso.
+assert MODEL.startswith("claude-haiku"), f"Só Haiku é permitido neste app (MODEL={MODEL})"
 
 _PARSE_SCHEMA = {
     "type": "object",

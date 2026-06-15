@@ -11,6 +11,15 @@ import os
 import sys
 from pathlib import Path
 
+# Carrega ~/ospa-skills/analise-jogos-bolao/.env automaticamente (se existir).
+# Silencioso quando o arquivo não existe; em produção (Render) os secrets vêm
+# do ambiente e este load é um no-op.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+except ImportError:
+    pass
+
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
