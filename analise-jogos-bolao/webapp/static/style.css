@@ -180,6 +180,15 @@ button:disabled { opacity: .45; }
   font-size: .68rem; color: var(--ospa-text-secundario); border: 1px solid var(--ospa-borda);
   border-radius: 999px; padding: .1rem .5rem; vertical-align: middle;
 }
+/* Estado "precisa de senha" da Previsão */
+.locked {
+  display: flex; gap: .7rem; align-items: flex-start;
+  background: var(--ospa-lua-nova); border: 1px solid var(--ospa-pedra-clara);
+  border-left: 3px solid var(--ospa-preto); border-radius: 6px; padding: .9rem 1rem;
+}
+.locked .lk { font-size: 1.3rem; line-height: 1; }
+.locked b { font-weight: var(--ospa-peso-medio); }
+.locked p { margin: .25rem 0 0; font-size: .85rem; color: var(--ospa-text-secundario); }
 
 /* Resultado inline sob o jogo */
 .jogo-wrap { }

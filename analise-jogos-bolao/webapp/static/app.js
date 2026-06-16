@@ -46,8 +46,8 @@ function renderDay() {
       const liveTag = aovivo ? `<span class="est aovivo">ao vivo ${j.placar || ""}</span>` : "";
       const eid = j.id || "";
       acao = `${liveTag}` +
-             `<button class="analise" data-eid="${eid}" data-ia="0">Sem IA</button>` +
-             `<button class="analise prim" data-eid="${eid}" data-ia="1">Com IA</button>`;
+             `<button class="analise" data-eid="${eid}" data-ia="0">Análise</button>` +
+             `<button class="analise prim" data-eid="${eid}" data-ia="1">Previsão 🔒</button>`;
     }
     return `<div class="jogo-wrap">` +
              `<div class="jogo"><span class="h">${j.hora}</span>` +
@@ -67,24 +67,42 @@ $("jogos-lista").addEventListener("click", (e) => {
   if (a) analisar(a);
 });
 
+function lockedHTML(msg) {
+  return `<div class="locked"><span class="lk">🔒</span><div><b>Previsão (IA) precisa de senha.</b>` +
+         `<p>${msg}</p></div></div>`;
+}
+
 async function analisar(btn) {
   const eid = btn.dataset.eid;
   const ia = btn.dataset.ia === "1";
   const box = btn.closest(".jogo-wrap").querySelector(".jana");
   if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
+
   const headers = { "Content-Type": "application/json" };
   if (ia) {
     const pw = $("pw").value.trim();
+    if (!pw) {  // sem senha: nem chama a API, mostra o cadeado e foca o campo
+      box.hidden = false;
+      box.innerHTML = lockedHTML("Digite a senha no topo da página e toque em Previsão de novo. Sem senha, use o botão <b>Análise</b> (sem IA).");
+      $("pw").focus();
+      $("pw").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     localStorage.setItem(PW_KEY, pw);
     headers["X-App-Password"] = pw;
   }
   btn.disabled = true;
   box.hidden = false;
-  box.innerHTML = `<p class='hint'>${ia ? "Analisando com IA…" : "Analisando (sem IA)…"} buscando mercado, forma e escalações.</p>`;
+  box.innerHTML = `<p class='hint'>${ia ? "Gerando previsão (IA)…" : "Analisando…"} buscando mercado, forma e escalações.</p>`;
   try {
     const r = await fetch(ia ? "/api/analise" : "/api/analise-sem-ia", {
       method: "POST", headers, body: JSON.stringify({ event_id: eid }),
     });
+    if (r.status === 401) {  // senha errada → cadeado, não erro cru
+      box.innerHTML = lockedHTML("Senha incorreta. Corrija no topo e tente de novo — ou use <b>Análise</b> (sem IA, aberto).");
+      $("pw").focus();
+      return;
+    }
     const d = await r.json();
     if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
     box.innerHTML = analiseHTML(d);
@@ -199,7 +217,7 @@ function analiseHTML(d) {
 
   // resumo de 1 linha (pick por bolão) — pra não enterrar a recomendação
   const tO = (rk.ospa || [])[0], tI = (rk.ifood || [])[0];
-  const modo = `<span class="modo">${d.ia ? "com IA" : "sem IA"}</span>`;
+  const modo = `<span class="modo">${d.ia ? "previsão · IA" : "análise"}</span>`;
   const head = (tO || tI)
     ? `<p class="head">OSPA <b>${tO ? tO.placar : "—"}</b> &nbsp;·&nbsp; iFood <b>${tI ? tI.placar : "—"}</b> ${modo}</p>`
     : `<p class="head">${modo}</p>`;
