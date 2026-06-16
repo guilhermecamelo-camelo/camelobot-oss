@@ -110,6 +110,53 @@ def oddsapi_over25(casa, fora, sport, regions):
     return sum(overs) / len(overs), f"{len(overs)} casas (reqs restantes: {rem})"
 
 
+def oddsapi_evento(casa, fora, sport, regions):
+    """UMA chamada (markets=h2h,totals) → {over25, over_info, casas_1x2, n_casas}.
+
+    casas_1x2: lista de (p_casa, p_empate, p_fora) limpas (proporcional), uma por
+    casa — usada para medir o desacordo entre casas (σ de incerteza). over25 é a
+    média do over 2.5 limpo. Tudo None/[] se sem chave/jogo. Mais barato que duas
+    chamadas separadas (h2h + totals) porque pega os dois mercados de uma vez.
+    """
+    key = os.environ.get("ODDS_API_KEY")
+    if not key:
+        return {"over25": None, "over_info": "sem ODDS_API_KEY", "casas_1x2": [], "n_casas": 0}
+    q = urllib.parse.urlencode({
+        "apiKey": key, "regions": regions, "markets": "h2h,totals", "oddsFormat": "decimal",
+    })
+    data, hdr = _get(f"{ODDS_BASE}/sports/{sport}/odds?{q}")
+    rem = hdr.get("x-requests-remaining")
+    ev = None
+    for e in data:
+        names = _norm(e.get("home_team")) + " " + _norm(e.get("away_team"))
+        if _norm(casa).split()[0] in names and _norm(fora).split()[0] in names:
+            ev = e
+            break
+    if not ev:
+        return {"over25": None, "over_info": f"jogo não encontrado (reqs {rem})",
+                "casas_1x2": [], "n_casas": 0}
+    home, away = ev.get("home_team"), ev.get("away_team")
+    overs, casas_1x2 = [], []
+    for bk in ev.get("bookmakers", []):
+        for mk in bk.get("markets", []):
+            if mk["key"] == "totals":
+                o = {x["name"]: x for x in mk["outcomes"] if abs(x.get("point", 0) - 2.5) < 1e-6}
+                if "Over" in o and "Under" in o:
+                    po, pu = 1 / o["Over"]["price"], 1 / o["Under"]["price"]
+                    overs.append(po / (po + pu))
+            elif mk["key"] == "h2h":
+                pr = {x["name"]: x["price"] for x in mk["outcomes"]}
+                if home in pr and away in pr and "Draw" in pr:
+                    inv = [1 / pr[home], 1 / pr["Draw"], 1 / pr[away]]
+                    s = sum(inv)
+                    casas_1x2.append(tuple(v / s for v in inv))  # (casa=home, empate, fora=away)
+    return {
+        "over25": (sum(overs) / len(overs)) if overs else None,
+        "over_info": f"{len(overs)} casas over / {len(casas_1x2)} casas 1X2 (reqs {rem})",
+        "casas_1x2": casas_1x2, "n_casas": len(casas_1x2),
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description="Coleta âncoras de mercado (Polymarket 1X2 + over2.5)")
     ap.add_argument("--casa", required=True, help="time mandante / 1º citado")

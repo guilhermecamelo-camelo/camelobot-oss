@@ -212,7 +212,7 @@ function resultadoHTML(d) {
   const placares = d.top_placares.map((p) => `<span class="chip">${p.placar} · ${pct(p.prob)}</span>`).join("");
   return `
     <div class="resbloco">
-      <p class="meta">${d.fonte} · xG ${d.xg.casa} / ${d.xg.fora} · erro ${d.erro_ajuste_pp}pp${d.over25_usado != null ? " · over2.5 " + d.over25_usado : ""}</p>
+      <p class="meta">${d.fonte} · xG ${d.xg.casa} / ${d.xg.fora} · erro ${d.erro_ajuste_pp}pp${d.over25_usado != null ? " · over2.5 " + d.over25_usado : ""}${d.sigma_xg != null ? " · incerteza σ=" + d.sigma_xg + " (" + d.incerteza_fonte + ")" : ""}</p>
       <div class="tip">${d.tip}</div>
       <div class="bar">
         <div class="casa" style="width:${m.casa * 100}%">${pct(m.casa)}</div>

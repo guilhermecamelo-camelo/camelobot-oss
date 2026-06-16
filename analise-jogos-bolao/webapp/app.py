@@ -34,9 +34,9 @@ sys.path.insert(0, str(SCRIPTS))
 
 from analise import (  # noqa: E402
     REGRAS, calibrar_xg, limpar_odds, matriz_dc, melhor_palpite, mercados,
-    ev_com_incerteza,
+    ev_com_incerteza, sigma_xg_de_casas,
 )
-from mercados import oddsapi_over25, polymarket_1x2  # noqa: E402
+from mercados import oddsapi_evento, polymarket_1x2  # noqa: E402
 
 from webapp import ai, cache, comentarista  # noqa: E402
 
@@ -75,9 +75,10 @@ def _fetch_market(casa: str, fora: str):
     p1x2, titulo = polymarket_1x2(casa, fora)
     if not p1x2:
         return None
-    over, info = oddsapi_over25(casa, fora, "soccer_fifa_world_cup", "eu,uk")
+    ev = oddsapi_evento(casa, fora, "soccer_fifa_world_cup", "eu,uk")
     out = {"p_casa": p1x2[0], "p_empate": p1x2[1], "p_fora": p1x2[2],
-           "over25": over, "fonte": titulo, "over_info": info}
+           "over25": ev["over25"], "fonte": titulo, "over_info": ev["over_info"],
+           "casas_1x2": ev["casas_1x2"]}
     cache.put(key, out)
     return out
 
@@ -86,7 +87,8 @@ def _rank(rows_iter):
     return [{"placar": f"{i}x{j}", "ev": round(ev, 2)} for (i, j), ev in rows_iter]
 
 
-def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte):
+def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte,
+         casas_1x2=None):
     # normaliza 1X2 (Polymarket já vem ~normalizado; idempotente)
     s = p_casa + p_empate + p_fora
     p_casa, p_empate, p_fora = p_casa / s, p_empate / s, p_fora / s
@@ -106,8 +108,9 @@ def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte)
 
     rankings = {b: _rank(melhor_palpite(M, REGRAS[b], zebra_fn)[:5]) for b in REGRAS}
 
-    # intervalos (incerteza) só para o bolão escolhido
-    inc = ev_com_incerteza(REGRAS[bolao], xg_casa, xg_fora, RHO, zebra_fn)[:5]
+    # incerteza data-driven: σ do desacordo entre casas (fallback 0.20 = default antigo)
+    sigma = sigma_xg_de_casas(casas_1x2 or [], over25) or 0.20
+    inc = ev_com_incerteza(REGRAS[bolao], xg_casa, xg_fora, RHO, zebra_fn, erro=sigma)[:5]
     intervalos = {f"{i}x{j}": {"ev": round(m, 2), "p5": round(p5, 2), "p95": round(p95, 2)}
                   for (i, j), m, p5, p95 in inc}
 
@@ -124,6 +127,8 @@ def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte)
         "fonte": fonte,
         "over25_usado": round(over25, 3) if over25 is not None else None,
         "erro_ajuste_pp": round(erro_max * 100, 2),
+        "sigma_xg": round(sigma, 3),
+        "incerteza_fonte": (f"{len(casas_1x2)} casas" if casas_1x2 else "default 0.20"),
     }
     resultado["tip"] = ai.explain(resultado, estrategia)
     return resultado
@@ -150,6 +155,7 @@ def predict(req: PredictReq, x_app_password: str | None = Header(default=None)):
         raise HTTPException(status_code=422, detail=f"bolão inválido: {bolao}")
 
     # caminho manual (odds digitadas) tem prioridade se fornecido
+    casas_1x2 = []
     if req.odd_casa and req.odd_empate and req.odd_fora:
         p_casa, p_empate, p_fora = limpar_odds(req.odd_casa, req.odd_empate, req.odd_fora, "shin")
         fonte = f"odds manuais {req.odd_casa}/{req.odd_empate}/{req.odd_fora} (shin)"
@@ -163,9 +169,10 @@ def predict(req: PredictReq, x_app_password: str | None = Header(default=None)):
                        "Informe odds manuais (odd_casa/odd_empate/odd_fora).")
         p_casa, p_empate, p_fora = mkt["p_casa"], mkt["p_empate"], mkt["p_fora"]
         over25 = req.over25 if req.over25 is not None else mkt["over25"]
+        casas_1x2 = mkt.get("casas_1x2") or []
         fonte = f"Polymarket — {mkt['fonte']}" + (f"; over2.5 {mkt['over_info']}" if mkt["over25"] is not None else "")
 
-    return _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte)
+    return _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte, casas_1x2)
 
 
 # ── Calendário da Copa (ESPN, sem chave) ──────────────────────────────────

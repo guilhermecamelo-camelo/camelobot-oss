@@ -212,6 +212,29 @@ def calibrar_xg(p_casa, p_empate, p_fora, p_over25=None, rho=-0.13, k_disp=None,
     return float(lc), float(lf)
 
 
+def sigma_xg_de_casas(probs_1x2, over25=None, rho=-0.13, piso=0.10, teto=0.40):
+    """σ de incerteza dos xG a partir do DESACORDO entre casas de aposta.
+
+    probs_1x2: lista de (p_casa, p_empate, p_fora) já limpos, uma por casa.
+    Calibra o xG de cada casa e devolve o desvio-padrão médio dos xG entre elas —
+    ou seja, "o quanto as casas discordam sobre o xG". Com piso/teto para não zerar
+    (sempre há incerteza residual) nem explodir. Retorna None se < 2 casas (o
+    chamador cai no σ default). Substitui o 0.20 fixo do ev_com_incerteza.
+    """
+    xgs = []
+    for p in probs_1x2:
+        try:
+            xc, xf = calibrar_xg(p[0], p[1], p[2], over25, rho)
+            xgs.append((xc, xf))
+        except Exception:
+            continue
+    if len(xgs) < 2:
+        return None
+    arr = np.array(xgs)
+    s = float(arr.std(axis=0).mean())  # média do desvio dos dois xG entre casas
+    return float(min(max(s, piso), teto))
+
+
 def pts_ospa(palpite, real):
     """Bolão OSPA. Faixa intermediária = vencedor + SALDO de gols (mais difícil)."""
     pi, pj = palpite
