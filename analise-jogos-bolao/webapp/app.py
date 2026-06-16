@@ -139,6 +139,51 @@ def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte,
     return resultado
 
 
+def _numeros(casa, fora):
+    """Bloco numérico (mercado + engine) para as personas. None se sem mercado."""
+    mkt = _fetch_market(casa, fora)
+    if mkt is None:
+        return None
+    p_casa, p_empate, p_fora = mkt["p_casa"], mkt["p_empate"], mkt["p_fora"]
+    s = p_casa + p_empate + p_fora
+    p_casa, p_empate, p_fora = p_casa / s, p_empate / s, p_fora / s
+    over25 = mkt["over25"]
+    casas = mkt.get("casas_1x2") or []
+
+    xg_casa, xg_fora = calibrar_xg(p_casa, p_empate, p_fora, over25, RHO)
+    M = matriz_dc(xg_casa, xg_fora, RHO)
+    mk = mercados(M)
+    zebra_fn = (lambda r: r[1] > r[0]) if p_casa >= p_fora else (lambda r: r[0] > r[1])
+    sigma = sigma_xg_de_casas(casas, over25) or 0.20
+    cov_res = cov_xg_de_casas(casas, over25)
+    cov = cov_res[1] if cov_res else None
+
+    candidatos = {}
+    for b in REGRAS:
+        inc = ev_com_incerteza(REGRAS[b], xg_casa, xg_fora, RHO, zebra_fn,
+                               erro=sigma, cov=cov, lognormal=True, rho_sd=RHO_SD)
+        ivmap = {(i, j): (round(m, 2), round(p5, 2), round(p95, 2)) for (i, j), m, p5, p95 in inc}
+        rows = melhor_palpite(M, REGRAS[b], zebra_fn)[:5]
+        candidatos[b] = []
+        for (i, j), ev in rows:
+            iv = ivmap.get((i, j), (round(ev, 2), None, None))
+            candidatos[b].append({"placar": f"{i}x{j}", "ev": round(ev, 2),
+                                  "p5": iv[1], "p95": iv[2]})
+
+    erro_max = max(abs(mk["casa"] - p_casa), abs(mk["empate"] - p_empate), abs(mk["fora"] - p_fora))
+    return {
+        "casa": casa, "fora": fora,
+        "c1x2": {"casa": round(p_casa, 3), "empate": round(p_empate, 3), "fora": round(p_fora, 3)},
+        "xg": {"casa": round(xg_casa, 3), "fora": round(xg_fora, 3)},
+        "mercados": {k: round(float(v), 4) for k, v in mk.items()},
+        "candidatos": candidatos,
+        "sigma_xg": round(sigma, 3), "incerteza_fonte": (f"{len(casas)} casas" if casas else "default 0.20"),
+        "erro_ajuste_pp": round(erro_max * 100, 2),
+        "fonte": mkt["fonte"],
+        "confianca_baixa": ["BTTS", "placar exato"],
+    }
+
+
 @app.post("/api/predict")
 def predict(req: PredictReq, x_app_password: str | None = Header(default=None)):
     _check_auth(x_app_password)
@@ -279,8 +324,20 @@ def analise(req: dict, x_app_password: str | None = Header(default=None)):
         ctx = comentarista.coletar_contexto(str(event_id))
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"falha ao coletar dados do jogo: {e}")
-    ctx["comentario"] = ai.comentar(ctx)
-    return ctx
+
+    numeros = _numeros(ctx["casa"], ctx["fora"])  # mercado + engine (None se sem mercado)
+    if numeros is not None:
+        numeros["xg_forma"] = ctx.get("xg_forma")  # sinal de divergência p/ a estatística
+        estatistica = ai.persona_estatistica(numeros)
+        candidatos = numeros["candidatos"]
+    else:
+        estatistica = None
+        candidatos = {"ospa": [], "ifood": []}
+    comentarista_v = ai.persona_comentarista(ctx)
+    sintese = ai.sintese(estatistica or {}, comentarista_v, candidatos)
+
+    return {**ctx, "numeros": numeros, "estatistica": estatistica,
+            "comentarista": comentarista_v, "sintese": sintese}
 
 
 @app.get("/api/health")

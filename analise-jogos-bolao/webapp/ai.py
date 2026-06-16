@@ -170,6 +170,150 @@ def comentar(ctx: dict) -> list:
         return _template_comentario(ctx)
 
 
+TOPICOS = ["Quem leva", "Nível de gols", "Risco de zebra", "Cara do placar"]
+
+_PROS_CONTRAS = {
+    "type": "object",
+    "properties": {
+        "topicos": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"topico": {"type": "string"},
+                           "favor": {"type": "string"}, "contra": {"type": "string"}},
+            "required": ["topico", "favor", "contra"], "additionalProperties": False}},
+        "confianca": {"type": "string"},
+    },
+    "required": ["topicos", "confianca"], "additionalProperties": False,
+}
+
+_SINTESE = {
+    "type": "object",
+    "properties": {
+        "topicos": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"topico": {"type": "string"}, "veredito": {"type": "string"},
+                           "divergem": {"type": "boolean"}},
+            "required": ["topico", "veredito", "divergem"], "additionalProperties": False}},
+        "ranking": {"type": "object", "properties": {
+            "ospa": {"type": "array", "items": {
+                "type": "object",
+                "properties": {"placar": {"type": "string"}, "rotulo": {"type": "string"},
+                               "porque": {"type": "string"}},
+                "required": ["placar", "rotulo", "porque"], "additionalProperties": False}},
+            "ifood": {"type": "array", "items": {
+                "type": "object",
+                "properties": {"placar": {"type": "string"}, "rotulo": {"type": "string"},
+                               "porque": {"type": "string"}},
+                "required": ["placar", "rotulo", "porque"], "additionalProperties": False}},
+        }, "required": ["ospa", "ifood"], "additionalProperties": False},
+    },
+    "required": ["topicos", "ranking"], "additionalProperties": False,
+}
+
+
+def _structured(system, user, schema, max_tokens=700):
+    """Chamada Haiku com structured output. Retorna dict ou None (sem chave/erro/refusal)."""
+    client = _client()
+    if client is None:
+        return None
+    try:
+        resp = client.messages.create(
+            model=MODEL, max_tokens=max_tokens, system=system,
+            messages=[{"role": "user", "content": user}],
+            output_config={"format": {"type": "json_schema", "schema": schema}},
+        )
+        if resp.stop_reason == "refusal":
+            return None
+        raw = next((b.text for b in resp.content if b.type == "text"), None)
+        return json.loads(raw) if raw else None
+    except Exception:
+        return None
+
+
+def persona_estatistica(numeros: dict) -> dict:
+    """Leitura da ESTATÍSTICA — só os números, COM humildade metodológica."""
+    sys = (
+        "Você é a persona ESTATÍSTICA de uma análise de bolão. Use SOMENTE os números "
+        "do JSON (1X2, xG do mercado e da forma, over/BTTS, edge, EV e intervalos). "
+        f"Para cada um destes tópicos, dê 1 ponto a FAVOR e 1 CONTRA/risco: {TOPICOS}. "
+        "HUMILDADE OBRIGATÓRIA: o modelo é calibrado ao mercado, então NÃO afirme bater "
+        "o mercado no 1X2; trate BTTS e placar exato como BAIXA confiança (o backtest "
+        "mostrou o modelo pior que a base-rate no BTTS); trate 'edge' e a divergência do "
+        "xG da forma com CETICISMO (provável erro de especificação, não valor garantido); "
+        "lembre que os intervalos subestimam a incerteza de modelo. No campo 'confianca', "
+        "resuma em 1 frase onde confiar e onde não. PT-BR, direto, sem inventar números."
+    )
+    out = _structured(sys, json.dumps(numeros, ensure_ascii=False), _PROS_CONTRAS)
+    return out or _fallback_estatistica(numeros)
+
+
+def persona_comentarista(ctx: dict) -> dict:
+    """Leitura do COMENTARISTA — só forma/H2H/escalação do ESPN."""
+    sys = (
+        "Você é a persona COMENTARISTA de futebol. Use SOMENTE os dados do JSON "
+        "(forma recente, confronto direto, escalação do último jogo, médias de gols). "
+        f"Para cada tópico, dê 1 ponto a FAVOR e 1 CONTRA/risco: {TOPICOS}. Trate a "
+        "escalação como 'do último jogo' (provável). Não invente lesões/jogadores. No "
+        "'confianca', diga em 1 frase o quão informativa é a amostra (poucos jogos, "
+        "amistosos). PT-BR, direto."
+    )
+    out = _structured(sys, json.dumps(ctx, ensure_ascii=False), _PROS_CONTRAS)
+    return out or _fallback_comentarista(ctx)
+
+
+def sintese(estat: dict, coment: dict, candidatos: dict) -> dict:
+    """Reconcilia as duas personas e ranqueia 2-3 placares POR BOLÃO (def→agg)."""
+    sys = (
+        "Você é o SINTETIZADOR. Recebe a leitura ESTATÍSTICA, a do COMENTARISTA e os "
+        "placares CANDIDATOS por bolão (com EV e intervalo). Para cada tópico, escreva um "
+        "'veredito' de 1 frase e marque 'divergem'=true se as duas leituras discordam. "
+        "Depois, em 'ranking', escolha 2-3 placares POR BOLÃO (ospa e ifood) APENAS da "
+        "lista de candidatos daquele bolão — não invente placares. Ordene de DEFENSIVO "
+        "(maior EV/robusto) a AGRESSIVO (mais variância/teto), com 'rotulo' "
+        "(defensivo|valor|agressivo) e 'porque' de 1 frase citando a concordância ou a "
+        "divergência. Respeite a humildade da estatística (rebaixe BTTS/placar exato). PT-BR."
+    )
+    payload = {"estatistica": estat, "comentarista": coment, "candidatos": candidatos}
+    out = _structured(sys, json.dumps(payload, ensure_ascii=False), _SINTESE, max_tokens=800)
+    return out or _fallback_sintese(candidatos)
+
+
+def _topicos_simples(itens):
+    return [{"topico": t, "favor": itens.get(t, ("—", "—"))[0],
+             "contra": itens.get(t, ("—", "—"))[1]} for t in TOPICOS]
+
+
+def _fallback_estatistica(n: dict) -> dict:
+    c = n.get("c1x2", {})
+    fav = max(("casa", c.get("casa", 0)), ("empate", c.get("empate", 0)),
+              ("fora", c.get("fora", 0)), key=lambda x: x[1])
+    return {"topicos": _topicos_simples({
+        "Quem leva": (f"Favorito por 1X2: {fav[0]} ({fav[1]*100:.0f}%).", "Calibrado ao mercado; sem edge no 1X2."),
+        "Nível de gols": (f"Over 2.5 ~{n.get('mercados',{}).get('over25',0)*100:.0f}%.", "BTTS é baixa confiança (modelo fraco)."),
+        "Risco de zebra": (f"Azarão com {min(c.values()) * 100:.0f}% se houver.", "Variância alta; placar exato pouco confiável."),
+        "Cara do placar": ("xG indicam o nível.", "Placar exato é a parte menos confiável do modelo."),
+    }), "confianca": "Confie no 1X2/over (ancorados); desconfie de BTTS e placar exato."}
+
+
+def _fallback_comentarista(ctx: dict) -> dict:
+    def f(b): return "".join(g.get("resultado") or "·" for g in (b or {}).get("forma", [])[:5]) or "—"
+    fc, ff = f(ctx["blocos"]["casa"]), f(ctx["blocos"]["fora"])
+    return {"topicos": _topicos_simples({
+        "Quem leva": (f"Forma: {ctx['casa']} {fc} vs {ctx['fora']} {ff}.", "Amostra de poucos jogos."),
+        "Nível de gols": ("Médias recentes indicam o ritmo.", "Adversários de força variada."),
+        "Risco de zebra": ("Momento pode favorecer surpresa.", "Sem dado de lesões/desfalques."),
+        "Cara do placar": ("Escalação do último jogo como referência.", "Pode mudar no dia."),
+    }), "confianca": "Poucos jogos e amistosos — leitura qualitativa."}
+
+
+def _fallback_sintese(candidatos: dict) -> dict:
+    def rk(lst):
+        rot = ["defensivo", "valor", "agressivo"]
+        return [{"placar": p["placar"], "rotulo": rot[min(i, 2)], "porque": f"EV {p.get('ev','?')}."}
+                for i, p in enumerate((lst or [])[:3])]
+    return {"topicos": [{"topico": t, "veredito": "—", "divergem": False} for t in TOPICOS],
+            "ranking": {"ospa": rk(candidatos.get("ospa")), "ifood": rk(candidatos.get("ifood"))}}
+
+
 def explain(resultado: dict, estrategia: str) -> str:
     """Gera o tip em prosa. Fallback para template se LLM indisponível."""
     client = _client()
