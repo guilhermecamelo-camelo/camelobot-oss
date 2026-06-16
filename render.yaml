@@ -8,7 +8,7 @@ services:
     rootDir: analise-jogos-bolao
     plan: free
     buildCommand: pip install -r requirements-web.txt
-    startCommand: uvicorn webapp.app:app --host 0.0.0.0 --port $PORT
+    startCommand: python -m uvicorn webapp.app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
