@@ -1,2 +1,9 @@
+# Dependências. A engine/CLI usa só numpy+scipy; o webapp acrescenta fastapi/
+# uvicorn/anthropic/dotenv. Mantido como superset para o deploy (Render usa este
+# arquivo por padrão) — os scripts da skill ignoram os extras.
 numpy==2.4.6
 scipy==1.17.1
+fastapi==0.137.1
+uvicorn[standard]==0.49.0
+anthropic==0.109.2
+python-dotenv==1.2.2
