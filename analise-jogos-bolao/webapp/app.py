@@ -314,30 +314,37 @@ def palpites_hoje(req: dict | None = None, x_app_password: str | None = Header(d
     return {"data": dia, "total": len(js), "palpites": picks}
 
 
-@app.post("/api/analise")
-def analise(req: dict, x_app_password: str | None = Header(default=None)):
-    _check_auth(x_app_password)
-    event_id = (req or {}).get("event_id")
-    if not event_id:
-        raise HTTPException(status_code=422, detail="event_id é obrigatório")
+def _montar_analise(event_id, usar_ia):
+    """Coleta números (mercado+engine) + contexto ESPN e roda as personas.
+    usar_ia=True → 3 chamadas Haiku; False → análises determinísticas (templates)."""
     try:
         ctx = comentarista.coletar_contexto(str(event_id))
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"falha ao coletar dados do jogo: {e}")
-
-    numeros = _numeros(ctx["casa"], ctx["fora"])  # mercado + engine (None se sem mercado)
+    numeros = _numeros(ctx["casa"], ctx["fora"])
     if numeros is not None:
         numeros["xg_forma"] = ctx.get("xg_forma")  # sinal de divergência p/ a estatística
-        estatistica = ai.persona_estatistica(numeros)
-        candidatos = numeros["candidatos"]
-    else:
-        estatistica = None
-        candidatos = {"ospa": [], "ifood": []}
-    comentarista_v = ai.persona_comentarista(ctx)
-    sintese = ai.sintese(estatistica or {}, comentarista_v, candidatos)
+    est, com, sin = (ai.personas_ia if usar_ia else ai.personas_offline)(numeros, ctx)
+    return {**ctx, "ia": usar_ia, "numeros": numeros,
+            "estatistica": est, "comentarista": com, "sintese": sin}
 
-    return {**ctx, "numeros": numeros, "estatistica": estatistica,
-            "comentarista": comentarista_v, "sintese": sintese}
+
+@app.post("/api/analise")
+def analise(req: dict, x_app_password: str | None = Header(default=None)):
+    _check_auth(x_app_password)  # COM IA é gated (gasta tokens Anthropic)
+    event_id = (req or {}).get("event_id")
+    if not event_id:
+        raise HTTPException(status_code=422, detail="event_id é obrigatório")
+    return _montar_analise(event_id, usar_ia=True)
+
+
+@app.post("/api/analise-sem-ia")
+def analise_sem_ia(req: dict):
+    """Aberto (sem senha): análise determinística, nenhuma chamada Haiku."""
+    event_id = (req or {}).get("event_id")
+    if not event_id:
+        raise HTTPException(status_code=422, detail="event_id é obrigatório")
+    return _montar_analise(event_id, usar_ia=False)
 
 
 @app.get("/api/health")

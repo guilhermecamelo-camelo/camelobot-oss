@@ -314,6 +314,22 @@ def _fallback_sintese(candidatos: dict) -> dict:
             "ranking": {"ospa": rk(candidatos.get("ospa")), "ifood": rk(candidatos.get("ifood"))}}
 
 
+def personas_ia(numeros, ctx):
+    """Caminho COM IA: 3 chamadas Haiku (cada uma com fallback template se faltar chave)."""
+    est = persona_estatistica(numeros) if numeros else None
+    com = persona_comentarista(ctx)
+    cand = (numeros or {}).get("candidatos", {"ospa": [], "ifood": []})
+    return est, com, sintese(est or {}, com, cand)
+
+
+def personas_offline(numeros, ctx):
+    """Caminho SEM IA: análises determinísticas (templates), nenhuma chamada Haiku."""
+    est = _fallback_estatistica(numeros) if numeros else None
+    com = _fallback_comentarista(ctx)
+    cand = (numeros or {}).get("candidatos", {"ospa": [], "ifood": []})
+    return est, com, _fallback_sintese(cand)
+
+
 def explain(resultado: dict, estrategia: str) -> str:
     """Gera o tip em prosa. Fallback para template se LLM indisponível."""
     client = _client()

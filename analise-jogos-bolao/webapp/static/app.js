@@ -44,7 +44,10 @@ function renderDay() {
       acao = `<span class="est">${j.placar || "encerrado"}</span>`;
     } else {
       const liveTag = aovivo ? `<span class="est aovivo">ao vivo ${j.placar || ""}</span>` : "";
-      acao = `${liveTag}<button class="analise" data-eid="${j.id || ""}">Analisar</button>`;
+      const eid = j.id || "";
+      acao = `${liveTag}` +
+             `<button class="analise" data-eid="${eid}" data-ia="0">Sem IA</button>` +
+             `<button class="analise prim" data-eid="${eid}" data-ia="1">Com IA</button>`;
     }
     return `<div class="jogo-wrap">` +
              `<div class="jogo"><span class="h">${j.hora}</span>` +
@@ -66,18 +69,21 @@ $("jogos-lista").addEventListener("click", (e) => {
 
 async function analisar(btn) {
   const eid = btn.dataset.eid;
+  const ia = btn.dataset.ia === "1";
   const box = btn.closest(".jogo-wrap").querySelector(".jana");
-  const pw = $("pw").value.trim();
-  localStorage.setItem(PW_KEY, pw);
   if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
+  const headers = { "Content-Type": "application/json" };
+  if (ia) {
+    const pw = $("pw").value.trim();
+    localStorage.setItem(PW_KEY, pw);
+    headers["X-App-Password"] = pw;
+  }
   btn.disabled = true;
   box.hidden = false;
-  box.innerHTML = "<p class='hint'>Buscando mercado, forma, escalações e analisando…</p>";
+  box.innerHTML = `<p class='hint'>${ia ? "Analisando com IA…" : "Analisando (sem IA)…"} buscando mercado, forma e escalações.</p>`;
   try {
-    const r = await fetch("/api/analise", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-App-Password": pw },
-      body: JSON.stringify({ event_id: eid }),
+    const r = await fetch(ia ? "/api/analise" : "/api/analise-sem-ia", {
+      method: "POST", headers, body: JSON.stringify({ event_id: eid }),
     });
     const d = await r.json();
     if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
@@ -193,8 +199,10 @@ function analiseHTML(d) {
 
   // resumo de 1 linha (pick por bolão) — pra não enterrar a recomendação
   const tO = (rk.ospa || [])[0], tI = (rk.ifood || [])[0];
+  const modo = `<span class="modo">${d.ia ? "com IA" : "sem IA"}</span>`;
   const head = (tO || tI)
-    ? `<p class="head">OSPA <b>${tO ? tO.placar : "—"}</b> &nbsp;·&nbsp; iFood <b>${tI ? tI.placar : "—"}</b></p>` : "";
+    ? `<p class="head">OSPA <b>${tO ? tO.placar : "—"}</b> &nbsp;·&nbsp; iFood <b>${tI ? tI.placar : "—"}</b> ${modo}</p>`
+    : `<p class="head">${modo}</p>`;
 
   return `
     <div class="resbloco anabloco">

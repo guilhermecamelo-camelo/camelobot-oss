@@ -175,6 +175,11 @@ button:disabled { opacity: .45; }
 }
 .prever { background: var(--ospa-preto); color: var(--ospa-branco); border: 1px solid var(--ospa-preto); }
 .analise { background: var(--ospa-branco); color: var(--ospa-preto); border: 1px solid var(--ospa-pedra-clara); }
+.analise.prim { background: var(--ospa-preto); color: var(--ospa-branco); border-color: var(--ospa-preto); }
+.head .modo {
+  font-size: .68rem; color: var(--ospa-text-secundario); border: 1px solid var(--ospa-borda);
+  border-radius: 999px; padding: .1rem .5rem; vertical-align: middle;
+}
 
 /* Resultado inline sob o jogo */
 .jogo-wrap { }
