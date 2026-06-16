@@ -61,56 +61,83 @@ function renderDay() {
 $("prev").addEventListener("click", () => { if (idx > 0) { idx--; renderDay(); } });
 $("next").addEventListener("click", () => { if (idx < DIAS.length - 1) { idx++; renderDay(); } });
 
-// ── Analisar um jogo (delegação) ─────────────────────────────────────────
+// ── Analisar / desbloquear (delegação) ───────────────────────────────────
 $("jogos-lista").addEventListener("click", (e) => {
+  const go = e.target.closest(".lk-go");
+  if (go) { desbloquear(go.dataset.eid, go.closest(".jana")); return; }
   const a = e.target.closest(".analise");
   if (a) analisar(a);
 });
+$("jogos-lista").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.classList.contains("lk-pw")) {
+    e.preventDefault();
+    desbloquear(e.target.dataset.eid, e.target.closest(".jana"));
+  }
+});
 
-function lockedHTML(msg) {
-  return `<div class="locked"><span class="lk">🔒</span><div><b>Previsão (IA) precisa de senha.</b>` +
-         `<p>${msg}</p></div></div>`;
+const LOCK_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="4.75" y="10.5" width="14.5" height="9.75" rx="3"/>
+  <path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/>
+  <circle cx="12" cy="14.8" r="1.35" fill="currentColor" stroke="none"/>
+  <path d="M12 16.1v2.1"/>
+</svg>`;
+
+function lockedHTML(eid, erro) {
+  const pw = (localStorage.getItem(PW_KEY) || "").replace(/"/g, "&quot;");
+  return `<div class="lockcard${erro ? " shake" : ""}" role="group" aria-label="Previsão protegida">
+    <div class="lock-ic">${LOCK_SVG}</div>
+    <div class="lock-body">
+      <p class="lock-title">Previsão protegida</p>
+      <p class="lock-sub">A previsão usa IA e consome tokens — por isso pede senha. A <b>Análise</b> (sem IA) é aberta.</p>
+      <div class="lock-form">
+        <input class="lk-pw" type="password" placeholder="senha" aria-label="senha"
+               data-eid="${eid}" value="${pw}" autocomplete="current-password">
+        <button class="lk-go" data-eid="${eid}">Desbloquear</button>
+      </div>
+      <p class="lock-cap" aria-live="polite">${erro ? "Senha incorreta. Tente de novo." : ""}</p>
+    </div>
+  </div>`;
 }
 
-async function analisar(btn) {
-  const eid = btn.dataset.eid;
-  const ia = btn.dataset.ia === "1";
-  const box = btn.closest(".jogo-wrap").querySelector(".jana");
-  if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
+function lockFocus(box) {
+  const i = box.querySelector(".lk-pw");
+  if (i) { i.focus(); i.select(); }
+}
 
+async function runAnalise(eid, ia, box) {
+  if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
+  box.hidden = false;
   const headers = { "Content-Type": "application/json" };
   if (ia) {
     const pw = $("pw").value.trim();
-    if (!pw) {  // sem senha: nem chama a API, mostra o cadeado e foca o campo
-      box.hidden = false;
-      box.innerHTML = lockedHTML("Digite a senha no topo da página e toque em Previsão de novo. Sem senha, use o botão <b>Análise</b> (sem IA).");
-      $("pw").focus();
-      $("pw").scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
+    if (!pw) { box.innerHTML = lockedHTML(eid, false); lockFocus(box); return; }
     localStorage.setItem(PW_KEY, pw);
     headers["X-App-Password"] = pw;
   }
-  btn.disabled = true;
-  box.hidden = false;
   box.innerHTML = `<p class='hint'>${ia ? "Gerando previsão (IA)…" : "Analisando…"} buscando mercado, forma e escalações.</p>`;
   try {
     const r = await fetch(ia ? "/api/analise" : "/api/analise-sem-ia", {
       method: "POST", headers, body: JSON.stringify({ event_id: eid }),
     });
-    if (r.status === 401) {  // senha errada → cadeado, não erro cru
-      box.innerHTML = lockedHTML("Senha incorreta. Corrija no topo e tente de novo — ou use <b>Análise</b> (sem IA, aberto).");
-      $("pw").focus();
-      return;
-    }
+    if (r.status === 401) { box.innerHTML = lockedHTML(eid, true); lockFocus(box); return; }
     const d = await r.json();
     if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
     box.innerHTML = analiseHTML(d);
   } catch (e) {
     box.innerHTML = `<p class='hint'>Falha de rede: ${e.message}</p>`;
-  } finally {
-    btn.disabled = false;
   }
+}
+
+function analisar(btn) {
+  runAnalise(btn.dataset.eid, btn.dataset.ia === "1", btn.closest(".jogo-wrap").querySelector(".jana"));
+}
+
+function desbloquear(eid, box) {
+  const i = box.querySelector(".lk-pw");
+  const v = (i ? i.value : "").trim();
+  $("pw").value = v;
+  if (v) localStorage.setItem(PW_KEY, v);
+  runAnalise(eid, true, box);
 }
 
 function formaLinha(b) {

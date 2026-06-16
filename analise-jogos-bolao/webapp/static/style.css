@@ -180,15 +180,55 @@ button:disabled { opacity: .45; }
   font-size: .68rem; color: var(--ospa-text-secundario); border: 1px solid var(--ospa-borda);
   border-radius: 999px; padding: .1rem .5rem; vertical-align: middle;
 }
-/* Estado "precisa de senha" da Previsão */
-.locked {
-  display: flex; gap: .7rem; align-items: flex-start;
-  background: var(--ospa-lua-nova); border: 1px solid var(--ospa-pedra-clara);
-  border-left: 3px solid var(--ospa-preto); border-radius: 6px; padding: .9rem 1rem;
+/* Cartão "Previsão protegida" — refinado: chip do cadeado, sombra hairline,
+   desbloqueio in-loco, focus ring suave, entrada + shake (sem cor, à la OSPA). */
+.lockcard {
+  display: flex; gap: .9rem; align-items: flex-start;
+  background: var(--ospa-branco); border: 1px solid var(--ospa-cinza-01);
+  border-radius: 16px; padding: 1.15rem 1.2rem;
+  box-shadow: 0 1px 2px rgba(25, 25, 25, .04), 0 10px 30px rgba(25, 25, 25, .06);
+  animation: lock-in .32s cubic-bezier(.22, .61, .36, 1) both;
 }
-.locked .lk { font-size: 1.3rem; line-height: 1; }
-.locked b { font-weight: var(--ospa-peso-medio); }
-.locked p { margin: .25rem 0 0; font-size: .85rem; color: var(--ospa-text-secundario); }
+.lock-ic {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ospa-lua-nova); color: var(--ospa-preto); border: 1px solid var(--ospa-marfim);
+}
+.lock-body { flex: 1; min-width: 0; }
+.lock-title { margin: .1rem 0 .15rem; font-weight: var(--ospa-peso-medio); font-size: 1.02rem; letter-spacing: -.01em; }
+.lock-sub { margin: 0 0 .8rem; font-size: .85rem; line-height: 1.45; color: var(--ospa-text-secundario); max-width: 42ch; }
+.lock-sub b { color: var(--ospa-text); font-weight: var(--ospa-peso-medio); }
+.lock-form { display: flex; gap: .5rem; }
+.lk-pw {
+  flex: 1; min-width: 0; padding: .6rem .75rem; font-size: 16px;
+  border: 1px solid var(--ospa-pedra-clara); border-radius: 10px;
+  background: var(--ospa-branco); color: var(--ospa-text);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.lk-pw::placeholder { color: var(--ospa-cinza-02); }
+.lk-pw:focus { outline: none; border-color: var(--ospa-preto); box-shadow: 0 0 0 3px rgba(25, 25, 25, .12); }
+.lk-go {
+  flex: 0 0 auto; width: auto; margin: 0; padding: .6rem 1rem; border: 0; border-radius: 10px;
+  background: var(--ospa-preto); color: var(--ospa-branco);
+  font-family: var(--ospa-font-sans); font-weight: var(--ospa-peso-medio); font-size: .9rem;
+  cursor: pointer; transition: transform .12s ease, opacity .12s ease;
+}
+.lk-go:hover { opacity: .9; }
+.lk-go:active { transform: scale(.97); }
+.lk-go:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(25, 25, 25, .18); }
+.lock-cap { min-height: 1em; margin: .5rem 0 0; font-size: .78rem; color: var(--ospa-cinza-04); }
+
+@keyframes lock-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes lock-shake {
+  10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-5px); } 40%, 60% { transform: translateX(5px); }
+}
+.lockcard.shake { animation: lock-in .32s cubic-bezier(.22, .61, .36, 1) both, lock-shake .5s .1s both; }
+@media (prefers-reduced-motion: reduce) {
+  .lockcard, .lockcard.shake { animation: none; }
+  .lk-go:active { transform: none; }
+  .lk-pw, .lk-go { transition: none; }
+}
 
 /* Resultado inline sob o jogo */
 .jogo-wrap { }
