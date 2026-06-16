@@ -202,6 +202,23 @@ button:disabled { opacity: .45; }
 .res-W { background: var(--ospa-preto); color: var(--ospa-branco); border-color: var(--ospa-preto); }
 .res-D { background: var(--ospa-cinza-03); color: var(--ospa-branco); border-color: var(--ospa-cinza-03); }
 .res-L { background: var(--ospa-branco); color: var(--ospa-text-secundario); }
+/* Ranking de placares (def→agg) por bolão */
+.rk { display: grid; grid-template-columns: 2.6rem auto 1fr; gap: .5rem; align-items: baseline;
+  padding: .4rem 0; border-bottom: 1px solid var(--ospa-borda); }
+.rk:last-child { border-bottom: 0; }
+.rkp { font-weight: var(--ospa-peso-medio); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.rkr { font-size: .68rem; color: var(--ospa-text-secundario); text-transform: uppercase; letter-spacing: .04em; }
+.rkw { font-size: .82rem; }
+/* Tópico: Estatística × Comentarista + selo */
+.topa { padding: .55rem 0; border-top: 1px solid var(--ospa-borda); }
+.topa-h { display: flex; align-items: center; gap: .55rem; margin-bottom: .35rem; }
+.divg { font-size: .68rem; font-weight: var(--ospa-peso-medio); border: 1px solid var(--ospa-preto);
+  border-radius: 999px; padding: .1rem .5rem; }
+.conc { font-size: .68rem; color: var(--ospa-text-secundario); border: 1px solid var(--ospa-borda);
+  border-radius: 999px; padding: .1rem .5rem; }
+.pro { margin: .12rem 0; font-size: .84rem; }
+.ctr { margin: .12rem 0; font-size: .84rem; color: var(--ospa-text-secundario); }
+.ver { margin: .4rem 0 0; font-size: .84rem; padding-left: .6rem; border-left: 2px solid var(--ospa-pedra-clara); }
 .esc { margin: .35rem 0 .7rem; }
 .esc .xi { margin: .15rem 0 0; font-size: .85rem; line-height: 1.5; }
 /* Campinho da escalação — neutro (Lua nova + linhas Pedra clara + jogadores Preto) */

@@ -168,17 +168,68 @@ function escalacaoBloco(nome, b) {
   return `<div class="esc">${head}<div class="campo">${linhas}${linhaCampo([gk], true)}</div></div>`;
 }
 
+function rankingBloco(label, lista, primario) {
+  const cards = (lista || []).map((p) =>
+    `<div class="rk"><span class="rkp">${p.placar}</span>` +
+    `<span class="rkr">${p.rotulo || ""}</span>` +
+    `<span class="rkw">${p.porque || ""}</span></div>`).join("")
+    || "<span class='hint'>sem ranking (sem mercado)</span>";
+  return `<div class="bolaobloco${primario ? " primario" : ""}">` +
+         `<div class="bcab"><span class="badge">Bolão ${label}</span>` +
+         (primario ? `<span class="escolhido">meu bolão</span>` : "") + `</div>${cards}</div>`;
+}
+
+function byTopico(arr) {
+  const m = {};
+  (arr || []).forEach((t) => { m[t.topico] = t; });
+  return m;
+}
+
 function analiseHTML(d) {
+  const n = d.numeros;
+  const est = byTopico((d.estatistica || {}).topicos);
+  const com = byTopico((d.comentarista || {}).topicos);
+  const sin = byTopico((d.sintese || {}).topicos);
+  const ordem = (d.sintese && d.sintese.topicos || []).map((t) => t.topico);
+  if (!ordem.length) Object.keys({ ...est, ...com }).forEach((k) => ordem.push(k));
+
+  const rk = d.sintese ? d.sintese.ranking || {} : {};
+  const ranking =
+    rankingBloco("OSPA", rk.ospa, true) + rankingBloco("iFood", rk.ifood, false);
+
+  const topicos = ordem.map((t) => {
+    const e = est[t] || {}, c = com[t] || {}, s = sin[t] || {};
+    const selo = s.divergem ? `<span class="divg">divergem</span>` : `<span class="conc">concordam</span>`;
+    return `<div class="topa">
+      <div class="topa-h"><span class="tt">${t}</span>${selo}</div>
+      <div class="cols">
+        <div><p class="meta">Estatística</p><p class="pro">✓ ${e.favor || "—"}</p><p class="ctr">✗ ${e.contra || "—"}</p></div>
+        <div><p class="meta">Comentarista</p><p class="pro">✓ ${c.favor || "—"}</p><p class="ctr">✗ ${c.contra || "—"}</p></div>
+      </div>
+      ${s.veredito ? `<p class="ver">→ ${s.veredito}</p>` : ""}
+    </div>`;
+  }).join("");
+
+  const conf = (d.estatistica && d.estatistica.confianca)
+    ? `<div class="tip"><span class="tt">Confiança da estatística:</span> ${d.estatistica.confianca}</div>` : "";
+
+  const metaN = n
+    ? `<p class="meta">${n.fonte} · xG mercado ${n.xg.casa}/${n.xg.fora}${n.xg_forma ? " · forma " + n.xg_forma.casa + "/" + n.xg_forma.fora : ""} · σ=${n.sigma_xg} (${n.incerteza_fonte}) · erro ${n.erro_ajuste_pp}pp</p>`
+    : `<p class="meta">Sem mercado p/ os números — só leitura do comentarista.</p>`;
+
   const h2h = (d.h2h || []).length
     ? d.h2h.map((g) => `<span class="chip">${g.data || ""} ${g.adversario || ""} ${g.placar || ""} (${g.resultado || "?"})</span>`).join("")
     : "<span class='hint'>sem confronto direto registrado</span>";
-  const com = Array.isArray(d.comentario)
-    ? d.comentario.map((t) => `<div class="topico"><span class="tt">${t.topico}</span><p class="td">${t.texto}</p></div>`).join("")
-    : `<p class="td">${d.comentario || ""}</p>`;
+
   return `
     <div class="resbloco anabloco">
-      <div class="topicos">${com}</div>
-      <p class="meta">Forma recente (mais recente à esquerda)</p>
+      ${metaN}
+      <p class="meta">Placares para apostar (defensivo → agressivo)</p>
+      ${ranking}
+      ${conf}
+      <p class="meta" style="margin-top:.8rem">Estatística × Comentarista (por tópico)</p>
+      ${topicos}
+      <p class="meta" style="margin-top:.8rem">Forma recente (mais recente à esquerda)</p>
       <div class="formarow"><span class="forl">${d.casa}</span>${formaLinha(d.blocos.casa)}</div>
       <div class="formarow"><span class="forl">${d.fora}</span>${formaLinha(d.blocos.fora)}</div>
       <p class="meta" style="margin-top:.8rem">Provável escalação</p>
