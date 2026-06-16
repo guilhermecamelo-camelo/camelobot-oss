@@ -12,6 +12,7 @@ Não inventa nada: campos ausentes degradam para None/lista vazia.
 import json
 import urllib.request
 
+from analise import xg_de_forma
 from webapp import cache
 
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world"
@@ -117,6 +118,26 @@ def _grupo(summary):
         return None
 
 
+def _medias_gols(team_id, events):
+    """Médias de gols pró/contra do time nos últimos jogos (p/ xG da forma)."""
+    gf = ga = n = 0
+    for g in events or []:
+        try:
+            hs, as_ = int(g.get("homeTeamScore")), int(g.get("awayTeamScore"))
+        except (TypeError, ValueError):
+            continue
+        if str(g.get("homeTeamId")) == str(team_id):
+            gf += hs; ga += as_
+        elif str(g.get("awayTeamId")) == str(team_id):
+            gf += as_; ga += hs
+        else:
+            continue
+        n += 1
+    if n == 0:
+        return None
+    return {"gf": gf / n, "ga": ga / n, "n": n}
+
+
 def coletar_contexto(event_id):
     """Monta o dict de contexto para um jogo (event_id da ESPN)."""
     s = _summary(event_id)
@@ -132,22 +153,33 @@ def coletar_contexto(event_id):
 
     lfg = {str(t["team"].get("id")): t for t in (s.get("lastFiveGames") or [])}
 
-    def bloco(team):
+    def eventos(team):
         t = lfg.get(str(team["id"])) if team else None
-        events = (t or {}).get("events", []) if t else []
+        return (t or {}).get("events", []) if t else []
+
+    def bloco(team):
+        events = eventos(team)
         last_id = events[0].get("id") if events else None
         return {
             "forma": _forma(events),
+            "medias": _medias_gols(team["id"], events) if team else None,
             "escalacao": _escalacao_ultimo(team["id"], last_id) if team else None,
         }
+
+    bc, bf = bloco(casa), bloco(fora)
+
+    # xG data-driven da forma recente (independente do mercado; pode divergir)
+    xg_forma = None
+    mc, mf = bc.get("medias"), bf.get("medias")
+    if mc and mf:
+        xc, xf = xg_de_forma(mc["gf"], mc["ga"], mf["gf"], mf["ga"])
+        xg_forma = {"casa": round(xc, 3), "fora": round(xf, 3)}
 
     return {
         "casa": casa["nome"] if casa else "?",
         "fora": fora["nome"] if fora else "?",
-        "blocos": {
-            "casa": bloco(casa),
-            "fora": bloco(fora),
-        },
+        "blocos": {"casa": bc, "fora": bf},
         "h2h": _h2h(s),
         "grupo": _grupo(s),
+        "xg_forma": xg_forma,
     }

@@ -212,6 +212,25 @@ def calibrar_xg(p_casa, p_empate, p_fora, p_over25=None, rho=-0.13, k_disp=None,
     return float(lc), float(lf)
 
 
+def xg_de_forma(gf_casa, ga_casa, gf_fora, ga_fora, base=1.35):
+    """xG data-driven a partir da forma recente (gols pró/contra médios).
+
+    Modelo de força ataque×defesa relativo à média da liga (`base`):
+      xg_casa = base · (ataque_casa) · (defesa_fora) = gf_casa · ga_fora / base
+    Independente do mercado — pode divergir dele (essa é a graça). Clampa em
+    [0.1, 5] por sanidade.
+    """
+    xg_casa = gf_casa * ga_fora / base
+    xg_fora = gf_fora * ga_casa / base
+    cl = lambda v: float(min(max(v, 0.1), 5.0))
+    return cl(xg_casa), cl(xg_fora)
+
+
+def xg_blend(xg_mercado, xg_forma, w=1.0):
+    """Mistura xG do mercado com xG da forma. w=1.0 → mercado puro (default)."""
+    return w * xg_mercado + (1 - w) * xg_forma
+
+
 def sigma_xg_de_casas(probs_1x2, over25=None, rho=-0.13, piso=0.10, teto=0.40):
     """σ de incerteza dos xG a partir do DESACORDO entre casas de aposta.
 
