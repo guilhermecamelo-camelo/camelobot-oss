@@ -16,6 +16,8 @@ function diaLabel(iso) {
 
 // ── Carrega o calendário e mostra o dia de hoje ──────────────────────────
 async function loadJogos() {
+  $("dia-label").textContent = "Carregando…";
+  $("jogos-lista").innerHTML = skeletonJogos();
   try {
     const r = await fetch("/api/jogos");
     if (!r.ok) { $("dia-label").textContent = "Erro ao carregar jogos"; return; }
@@ -63,6 +65,8 @@ $("next").addEventListener("click", () => { if (idx < DIAS.length - 1) { idx++; 
 
 // ── Analisar / desbloquear (delegação) ───────────────────────────────────
 $("jogos-lista").addEventListener("click", (e) => {
+  const rt = e.target.closest(".retry");  // antes de .lk-go (compartilham classe)
+  if (rt) { runAnalise(rt.dataset.eid, rt.dataset.ia === "1", rt.closest(".jana")); return; }
   const go = e.target.closest(".lk-go");
   if (go) { desbloquear(go.dataset.eid, go.closest(".jana")); return; }
   const a = e.target.closest(".analise");
@@ -104,6 +108,40 @@ function lockFocus(box) {
   if (i) { i.focus(); i.select(); }
 }
 
+const WARN_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9"/><path d="M12 7.6v5.1"/><path d="M12 16.3h.01"/>
+</svg>`;
+
+function errCard(eid, ia, msg) {
+  return `<div class="errcard" role="alert">
+    <div class="lock-ic">${WARN_SVG}</div>
+    <div class="lock-body">
+      <p class="lock-title">Não consegui carregar</p>
+      <p class="lock-sub">${msg}</p>
+      <div class="lock-form"><button class="lk-go retry" data-eid="${eid}" data-ia="${ia ? 1 : 0}">Tentar de novo</button></div>
+    </div>
+  </div>`;
+}
+
+function skeletonAnalise(ia) {
+  return `<div class="resbloco">
+    <div class="skel skel-line w40"></div>
+    <p class="secao2">Escalação provável</p>
+    <div class="skel skel-block"></div>
+    <p class="secao2">Análises${ia ? " · IA" : ""}</p>
+    <div class="skel skel-line w85"></div><div class="skel skel-line"></div><div class="skel skel-line w55"></div>
+    <p class="secao2">Placares dos bolões</p>
+    <div class="skel skel-line w40"></div><div class="skel skel-line w55"></div>
+  </div>`;
+}
+
+function skeletonJogos() {
+  return Array.from({ length: 4 }).map(() =>
+    `<div class="skel-row"><div class="skel skel-line w40" style="margin:0"></div>` +
+    `<div class="skel skel-line w70" style="margin:0"></div>` +
+    `<div class="skel" style="width:4.6rem;height:1.7rem;border-radius:6px"></div></div>`).join("");
+}
+
 async function runAnalise(eid, ia, box) {
   if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
   box.hidden = false;
@@ -114,17 +152,18 @@ async function runAnalise(eid, ia, box) {
     localStorage.setItem(PW_KEY, pw);
     headers["X-App-Password"] = pw;
   }
-  box.innerHTML = `<p class='hint'>${ia ? "Gerando previsão (IA)…" : "Analisando…"} buscando mercado, forma e escalações.</p>`;
+  box.innerHTML = skeletonAnalise(ia);
   try {
     const r = await fetch(ia ? "/api/analise" : "/api/analise-sem-ia", {
       method: "POST", headers, body: JSON.stringify({ event_id: eid }),
     });
     if (r.status === 401) { box.innerHTML = lockedHTML(eid, true); lockFocus(box); return; }
+    if (r.status >= 500) { box.innerHTML = errCard(eid, ia, "O serviço de dados não respondeu agora."); return; }
     const d = await r.json();
     if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
     box.innerHTML = analiseHTML(d);
   } catch (e) {
-    box.innerHTML = `<p class='hint'>Falha de rede: ${e.message}</p>`;
+    box.innerHTML = errCard(eid, ia, "Falha de rede. Verifique a conexão e tente de novo.");
   }
 }
 
