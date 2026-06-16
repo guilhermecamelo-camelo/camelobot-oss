@@ -62,7 +62,14 @@ def pred_disp(k_disp):
     return f
 
 
-PREDICTORS = {"default": pred_default, "sem_cauda": pred_sem_cauda}
+def pred_media_liga(odc, ode, odf, ov):
+    """Baseline BURRO: Poisson independente com xG = média da liga, ignora o jogo.
+    Se o aparato calibrado não bate isto, não está agregando nada."""
+    return matriz_dc(1.35, 1.35)
+
+
+PREDICTORS = {"default": pred_default, "sem_cauda": pred_sem_cauda,
+              "media_liga": pred_media_liga}
 
 
 # ── Extrações da matriz ───────────────────────────────────────────────────
@@ -128,7 +135,31 @@ def avaliar(predictor, linhas):
         "logloss": np.mean(logloss),
         "brier_1x2": np.mean(brier_1x2),
         "over_pred_obs": over_pred_obs,
+        # listas por jogo (p/ bootstrap)
+        "_l": {"rps": rps_l, "brier_over": brier_over, "brier_btts": brier_btts,
+               "logloss": logloss, "brier_1x2": brier_1x2},
     }
+
+
+def _ic(valores, B=2000, seed=0):
+    """IC 90% (p5,p95) da média via bootstrap."""
+    rng = np.random.default_rng(seed)
+    arr = np.asarray(valores, dtype=float)
+    n = len(arr)
+    means = [arr[rng.integers(0, n, n)].mean() for _ in range(B)]
+    return float(np.percentile(means, 5)), float(np.percentile(means, 95))
+
+
+def _ic_diff(va, vb, B=2000, seed=0):
+    """IC 90% da diferença pareada (média vb - média va) via bootstrap dos MESMOS índices."""
+    rng = np.random.default_rng(seed)
+    a, b = np.asarray(va, float), np.asarray(vb, float)
+    n = len(a)
+    diffs = []
+    for _ in range(B):
+        idx = rng.integers(0, n, n)
+        diffs.append(b[idx].mean() - a[idx].mean())
+    return float(np.percentile(diffs, 5)), float(np.percentile(diffs, 95))
 
 
 def calibracao(over_pred_obs, nbins=4):
@@ -155,6 +186,8 @@ def main():
                     help="roda um segundo predictor e mostra o diff")
     ap.add_argument("--grid-disp", action="store_true",
                     help="varre k_disp (sobredispersão) e mostra as métricas por k")
+    ap.add_argument("--bootstrap", type=int, default=0, metavar="B",
+                    help="reamostra B vezes p/ IC 90% das métricas (ex.: 2000)")
     args = ap.parse_args()
 
     linhas = list(csv.DictReader(open(args.csv)))
@@ -175,13 +208,16 @@ def main():
         return
     m = avaliar(PREDICTORS[args.predictor], linhas)
 
+    LABELS = [("rps", "RPS (total de gols)"), ("brier_over", "Brier over2.5"),
+              ("brier_btts", "Brier BTTS"), ("logloss", "LogLoss placar exato"),
+              ("brier_1x2", "Brier 1X2")]
     print(f"Backtest de PLACAR — {m['n']} jogos — predictor: {args.predictor}")
-    print("-" * 60)
-    print(f"  RPS (total de gols)      {m['rps']:.4f}   (menor = melhor)")
-    print(f"  Brier over2.5            {m['brier_over']:.4f}   | mercado {m['brier_over_mkt']:.4f}")
-    print(f"  Brier BTTS               {m['brier_btts']:.4f}   | base-rate {m['brier_btts_base']:.4f}")
-    print(f"  LogLoss placar exato     {m['logloss']:.4f}")
-    print(f"  Brier 1X2 (continuidade) {m['brier_1x2']:.4f}")
+    print("-" * 64)
+    for k, lab in LABELS:
+        ci = f"   IC90 [{_ic(m['_l'][k], args.bootstrap)[0]:.3f}, {_ic(m['_l'][k], args.bootstrap)[1]:.3f}]" if args.bootstrap else ""
+        ref = {"brier_over": f"  | mercado {m['brier_over_mkt']:.4f}",
+               "brier_btts": f"  | base-rate {m['brier_btts_base']:.4f}"}.get(k, "")
+        print(f"  {lab:<24} {m[k]:.4f}{ref}{ci}")
     print("\nCalibração over2.5 (faixa | n | prev média | obs):")
     for faixa, n, mp, mo in calibracao(m["over_pred_obs"]):
         print(f"  {faixa}  n={n}  prev {mp:.2f}  obs {mo:.2f}")
@@ -189,8 +225,15 @@ def main():
     if args.comparar:
         m2 = avaliar(PREDICTORS[args.comparar], linhas)
         print(f"\nComparação: {args.predictor} → {args.comparar} (Δ negativo = {args.comparar} melhor)")
-        for k in ("rps", "brier_over", "brier_btts", "logloss", "brier_1x2"):
-            print(f"  Δ {k:<12} {m2[k]-m[k]:+.4f}")
+        for k, lab in LABELS:
+            ci = ""
+            if args.bootstrap:
+                lo, hi = _ic_diff(m["_l"][k], m2["_l"][k], args.bootstrap)
+                marca = "  *" if (lo > 0 or hi < 0) else ""  # * = IC inteiro de um lado do zero
+                ci = f"   IC90 [{lo:+.4f}, {hi:+.4f}]{marca}"
+            print(f"  Δ {k:<12} {m2[k]-m[k]:+.4f}{ci}")
+        if args.bootstrap:
+            print("  (* = diferença distinguível de zero; sem * = dentro do ruído)")
 
     print("\nNota: amostra pequena — ler tendências, não decimais. O modelo é "
           "calibrado ao mercado no over2.5 (Brier ~ mercado por construção); o sinal "
