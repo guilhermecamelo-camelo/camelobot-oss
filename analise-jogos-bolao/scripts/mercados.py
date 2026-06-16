@@ -110,6 +110,21 @@ def oddsapi_over25(casa, fora, sport, regions):
     return sum(overs) / len(overs), f"{len(overs)} casas (reqs restantes: {rem})"
 
 
+def oddsapi_quota():
+    """Quota da The Odds API via /v4/sports (GRÁTIS — não consome quota).
+    Retorna {restante, usado, total} ou None se sem chave/erro."""
+    key = os.environ.get("ODDS_API_KEY")
+    if not key:
+        return None
+    try:
+        _, hdr = _get(f"{ODDS_BASE}/sports/?apiKey={key}")
+        rem = int(hdr.get("x-requests-remaining"))
+        used = int(hdr.get("x-requests-used"))
+        return {"restante": rem, "usado": used, "total": rem + used}
+    except Exception:
+        return None
+
+
 def oddsapi_evento(casa, fora, sport, regions):
     """UMA chamada (markets=h2h,totals) → {over25, over_info, casas_1x2, n_casas}.
 

@@ -36,7 +36,7 @@ from analise import (  # noqa: E402
     REGRAS, calibrar_xg, limpar_odds, matriz_dc, melhor_palpite, mercados,
     ev_com_incerteza, sigma_xg_de_casas, cov_xg_de_casas,
 )
-from mercados import oddsapi_evento, polymarket_1x2  # noqa: E402
+from mercados import oddsapi_evento, oddsapi_quota, polymarket_1x2  # noqa: E402
 
 from webapp import ai, cache, comentarista  # noqa: E402
 
@@ -345,6 +345,17 @@ def analise_sem_ia(req: dict):
     if not event_id:
         raise HTTPException(status_code=422, detail="event_id é obrigatório")
     return _montar_analise(event_id, usar_ia=False)
+
+
+@app.get("/api/quota")
+def quota():
+    """Monitor de quota da The Odds API (chamada grátis). Cache 5 min p/ não pingar a cada load."""
+    cached = cache.get("odds:quota", 300)
+    if cached is not None:
+        return cached
+    q = oddsapi_quota() or {"restante": None, "usado": None, "total": None}
+    cache.put("odds:quota", q)
+    return q
 
 
 @app.get("/api/health")

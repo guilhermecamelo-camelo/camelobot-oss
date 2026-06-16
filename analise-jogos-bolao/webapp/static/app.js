@@ -226,9 +226,21 @@ function analiseHTML(d) {
     </div>`;
 }
 
-fetch("/api/health").then((r) => r.json()).then((h) => {
-  $("health").textContent =
-    `LLM ${h.llm ? "on" : "off (template)"} · Odds API ${h.odds_api ? "on" : "off"}`;
-}).catch(() => {});
+async function rodape() {
+  let txt = "";
+  try {
+    const h = await (await fetch("/api/health")).json();
+    txt = `LLM ${h.llm ? "on" : "off (template)"} · Odds API ${h.odds_api ? "on" : "off"}`;
+  } catch (e) { /* ignore */ }
+  try {
+    const q = await (await fetch("/api/quota")).json();
+    if (q.restante != null) {
+      const baixa = q.restante < 50 ? " ⚠ baixa" : "";
+      txt += ` · quota Odds ${q.restante}/${q.total}${baixa}`;
+    }
+  } catch (e) { /* ignore */ }
+  $("health").textContent = txt;
+}
+rodape();
 
 loadJogos();
