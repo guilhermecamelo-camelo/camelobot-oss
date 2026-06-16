@@ -44,16 +44,13 @@ function renderDay() {
       acao = `<span class="est">${j.placar || "encerrado"}</span>`;
     } else {
       const liveTag = aovivo ? `<span class="est aovivo">ao vivo ${j.placar || ""}</span>` : "";
-      const eid = j.id || "";
-      acao = `${liveTag}` +
-             `<button class="analise" data-eid="${eid}">Análise</button>` +
-             `<button class="prever" data-casa="${j.casa}" data-fora="${j.fora}">Prever</button>`;
+      acao = `${liveTag}<button class="analise" data-eid="${j.id || ""}">Analisar</button>`;
     }
     return `<div class="jogo-wrap">` +
              `<div class="jogo"><span class="h">${j.hora}</span>` +
              `<span>${j.casa} <span class="vs">×</span> ${j.fora}</span>` +
              `<span class="acao">${acao}</span></div>` +
-             `<div class="jana" hidden></div><div class="jres" hidden></div>` +
+             `<div class="jana" hidden></div>` +
            `</div>`;
   }).join("");
 }
@@ -61,38 +58,11 @@ function renderDay() {
 $("prev").addEventListener("click", () => { if (idx > 0) { idx--; renderDay(); } });
 $("next").addEventListener("click", () => { if (idx < DIAS.length - 1) { idx++; renderDay(); } });
 
-// ── Prever um jogo (delegação) ───────────────────────────────────────────
+// ── Analisar um jogo (delegação) ─────────────────────────────────────────
 $("jogos-lista").addEventListener("click", (e) => {
-  const p = e.target.closest(".prever");
-  if (p) { prever(p); return; }
   const a = e.target.closest(".analise");
   if (a) analisar(a);
 });
-
-async function prever(btn) {
-  const casa = btn.dataset.casa, fora = btn.dataset.fora;
-  const box = btn.closest(".jogo-wrap").querySelector(".jres");
-  const pw = $("pw").value.trim();
-  localStorage.setItem(PW_KEY, pw);
-
-  btn.disabled = true;
-  box.hidden = false;
-  box.innerHTML = "<p class='hint'>Buscando mercado e calculando…</p>";
-  try {
-    const r = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-App-Password": pw },
-      body: JSON.stringify({ casa, fora, bolao: $("bolao").value, estrategia: $("estrategia").value }),
-    });
-    const d = await r.json();
-    if (!r.ok) { box.innerHTML = `<p class='hint'>${d.detail || "Erro " + r.status}</p>`; return; }
-    box.innerHTML = resultadoHTML(d);
-  } catch (e) {
-    box.innerHTML = `<p class='hint'>Falha de rede: ${e.message}</p>`;
-  } finally {
-    btn.disabled = false;
-  }
-}
 
 async function analisar(btn) {
   const eid = btn.dataset.eid;
@@ -102,7 +72,7 @@ async function analisar(btn) {
   if (!eid) { box.hidden = false; box.innerHTML = "<p class='hint'>Sem dados deste jogo.</p>"; return; }
   btn.disabled = true;
   box.hidden = false;
-  box.innerHTML = "<p class='hint'>Buscando forma, confronto e escalações…</p>";
+  box.innerHTML = "<p class='hint'>Buscando mercado, forma, escalações e analisando…</p>";
   try {
     const r = await fetch("/api/analise", {
       method: "POST",
@@ -221,60 +191,30 @@ function analiseHTML(d) {
     ? d.h2h.map((g) => `<span class="chip">${g.data || ""} ${g.adversario || ""} ${g.placar || ""} (${g.resultado || "?"})</span>`).join("")
     : "<span class='hint'>sem confronto direto registrado</span>";
 
+  // resumo de 1 linha (pick por bolão) — pra não enterrar a recomendação
+  const tO = (rk.ospa || [])[0], tI = (rk.ifood || [])[0];
+  const head = (tO || tI)
+    ? `<p class="head">OSPA <b>${tO ? tO.placar : "—"}</b> &nbsp;·&nbsp; iFood <b>${tI ? tI.placar : "—"}</b></p>` : "";
+
   return `
     <div class="resbloco anabloco">
+      ${head}
       ${metaN}
-      <p class="meta">Placares para apostar (defensivo → agressivo)</p>
-      ${ranking}
-      ${conf}
-      <p class="meta" style="margin-top:.8rem">Estatística × Comentarista (por tópico)</p>
-      ${topicos}
-      <p class="meta" style="margin-top:.8rem">Forma recente (mais recente à esquerda)</p>
-      <div class="formarow"><span class="forl">${d.casa}</span>${formaLinha(d.blocos.casa)}</div>
-      <div class="formarow"><span class="forl">${d.fora}</span>${formaLinha(d.blocos.fora)}</div>
-      <p class="meta" style="margin-top:.8rem">Provável escalação</p>
+
+      <p class="secao2">Escalação provável (último jogo)</p>
       ${escalacaoBloco(d.casa, d.blocos.casa)}
       ${escalacaoBloco(d.fora, d.blocos.fora)}
-      <p class="meta" style="margin-top:.8rem">Confronto direto</p>
+      <div class="formarow"><span class="forl">${d.casa}</span>${formaLinha(d.blocos.casa)}</div>
+      <div class="formarow"><span class="forl">${d.fora}</span>${formaLinha(d.blocos.fora)}</div>
+
+      <p class="secao2">Análises — Estatística × Comentarista</p>
+      ${conf}
+      ${topicos}
+      <p class="meta" style="margin-top:.6rem">Confronto direto</p>
       <div class="chips">${h2h}</div>
-    </div>`;
-}
 
-function picks(list, intervalos) {
-  return list.map((p, i) => {
-    const iv = intervalos && intervalos[p.placar];
-    const range = iv ? ` <span class="ev">[${iv.p5}–${iv.p95}]</span>` : "";
-    return `<div class="pick"><span>${i === 0 ? "▶ " : ""}${p.placar}</span>` +
-           `<span class="ev">EV ${p.ev}${range}</span></div>`;
-  }).join("");
-}
-
-const LABELS = { ospa: "OSPA", ifood: "iFood" };
-
-function bolaoBloco(key, list, intervalos, primario) {
-  const cab = `<div class="bcab"><span class="badge">Bolão ${LABELS[key]}</span>` +
-              (primario ? `<span class="escolhido">seu bolão</span>` : "") + `</div>`;
-  return `<div class="bolaobloco${primario ? " primario" : ""}">${cab}${picks(list, intervalos)}</div>`;
-}
-
-function resultadoHTML(d) {
-  const m = d.mercados;
-  const outro = d.bolao === "ospa" ? "ifood" : "ospa";
-  const placares = d.top_placares.map((p) => `<span class="chip">${p.placar} · ${pct(p.prob)}</span>`).join("");
-  return `
-    <div class="resbloco">
-      <p class="meta">${d.fonte} · xG ${d.xg.casa} / ${d.xg.fora} · erro ${d.erro_ajuste_pp}pp${d.over25_usado != null ? " · over2.5 " + d.over25_usado : ""}${d.sigma_xg != null ? " · incerteza σ=" + d.sigma_xg + " (" + d.incerteza_fonte + ")" : ""}</p>
-      <div class="tip">${d.tip}</div>
-      <div class="bar">
-        <div class="casa" style="width:${m.casa * 100}%">${pct(m.casa)}</div>
-        <div class="empate" style="width:${m.empate * 100}%">${pct(m.empate)}</div>
-        <div class="fora" style="width:${m.fora * 100}%">${pct(m.fora)}</div>
-      </div>
-      <div class="bar-legend">${d.casa} · empate · ${d.fora} &nbsp;|&nbsp; Over 2.5 ${pct(m.over25)} · BTTS sim ${pct(m.btts_sim)} · Par ${pct(m.par)}</div>
-      ${bolaoBloco(d.bolao, d[d.bolao], d.intervalos, true)}
-      ${bolaoBloco(outro, d[outro], null, false)}
-      <p class="meta" style="margin:.9rem 0 .3rem">Placares mais prováveis</p>
-      <div class="chips">${placares}</div>
+      <p class="secao2">Placares dos bolões (defensivo → agressivo)</p>
+      ${ranking}
     </div>`;
 }
 

@@ -202,6 +202,14 @@ button:disabled { opacity: .45; }
 .res-W { background: var(--ospa-preto); color: var(--ospa-branco); border-color: var(--ospa-preto); }
 .res-D { background: var(--ospa-cinza-03); color: var(--ospa-branco); border-color: var(--ospa-cinza-03); }
 .res-L { background: var(--ospa-branco); color: var(--ospa-text-secundario); }
+/* Resumo de 1 linha + cabeçalhos de seção da análise */
+.head { font-size: 1.05rem; margin: 0 0 .5rem; }
+.head b { font-weight: var(--ospa-peso-medio); }
+.secao2 {
+  font-family: var(--ospa-font-serif); font-weight: var(--ospa-peso-leve);
+  font-size: 1rem; margin: 1.1rem 0 .5rem;
+}
+
 /* Ranking de placares (def→agg) por bolão */
 .rk { display: grid; grid-template-columns: 2.6rem auto 1fr; gap: .5rem; align-items: baseline;
   padding: .4rem 0; border-bottom: 1px solid var(--ospa-borda); }
