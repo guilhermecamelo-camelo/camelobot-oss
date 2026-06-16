@@ -254,6 +254,33 @@ def sigma_xg_de_casas(probs_1x2, over25=None, rho=-0.13, piso=0.10, teto=0.40):
     return float(min(max(s, piso), teto))
 
 
+def cov_xg_de_casas(probs_1x2, over25=None, rho=-0.13, piso=0.10, teto=0.40):
+    """Média e COVARIÂNCIA 2×2 de (xg_casa, xg_fora) entre as casas.
+
+    Como sigma_xg_de_casas, mas devolve a correlação data-driven (não suposta)
+    entre os dois xG, para amostragem bivariada em ev_com_incerteza. A diagonal é
+    clampada em [piso, teto]² (mesma incerteza residual). Retorna (mean, cov) ou
+    None se < 2 casas.
+    """
+    xgs = []
+    for p in probs_1x2:
+        try:
+            xgs.append(calibrar_xg(p[0], p[1], p[2], over25, rho))
+        except Exception:
+            continue
+    if len(xgs) < 2:
+        return None
+    arr = np.array(xgs)
+    mean = arr.mean(axis=0)
+    C = np.cov(arr, rowvar=False)
+    # clampa os desvios em [piso, teto] preservando a correlação
+    sd = np.sqrt(np.clip(np.diag(C), 1e-9, None))
+    sd_cl = np.clip(sd, piso, teto)
+    corr = C / np.outer(sd, sd)
+    C_cl = corr * np.outer(sd_cl, sd_cl)
+    return mean, C_cl
+
+
 def pts_ospa(palpite, real):
     """Bolão OSPA. Faixa intermediária = vencedor + SALDO de gols (mais difícil)."""
     pi, pj = palpite
@@ -310,21 +337,44 @@ def melhor_palpite(M, pts_fn, zebra_fn=None, bonus=1.5, mult_fixo=1.0, lim=6):
 
 
 def ev_com_incerteza(pts_fn, xg_casa, xg_fora, rho, zebra_fn=None,
-                     erro=0.20, n=200, lim=6, mult_fixo=1.0):
+                     erro=0.20, n=200, lim=6, mult_fixo=1.0,
+                     cov=None, lognormal=False, rho_sd=0.0, kdisp_set=None):
     """Propaga incerteza dos xG para o EV de cada palpite.
 
-    Amostra xG de uma normal truncada (média = xG calibrado, desvio = erro) e
-    reroda o EV em cada amostra. Reporta média e intervalo (p5–p95) do EV por
-    palpite. Mostra quando dois palpites são estatisticamente indistinguíveis —
-    um EV de 20.7 vs 20.0 pode ter intervalos que se sobrepõem totalmente.
+    Amostra xG, reroda o EV em cada amostra e reporta média + intervalo (p5–p95)
+    do EV por palpite — mostra quando dois palpites são indistinguíveis.
+
+    Kwargs OPCIONAIS (default = comportamento histórico, mesma sequência de RNG):
+      cov: covariância 2×2 de (xg_casa, xg_fora) entre as casas → amostragem
+           bivariada CORRELACIONADA (em vez de duas normais independentes).
+      lognormal: amostra em log (positividade + assimetria, sem clip artificial).
+      rho_sd: amostra rho ~ Normal(rho, rho_sd) por draw (incerteza de CORRELAÇÃO).
+      kdisp_set: mistura sobre k de dispersão por draw (incerteza de FORMA).
+    Com todos no default, executa o caminho original intacto (regressão zero).
     """
     rng = np.random.default_rng(42)
-    lc = np.clip(rng.normal(xg_casa, erro, n), 0.05, None)
-    lf = np.clip(rng.normal(xg_fora, erro, n), 0.05, None)
+    avancado = cov is not None or lognormal or rho_sd > 0 or kdisp_set
+    if not avancado:
+        lc = np.clip(rng.normal(xg_casa, erro, n), 0.05, None)
+        lf = np.clip(rng.normal(xg_fora, erro, n), 0.05, None)
+        rhos = np.full(n, rho)
+        ks = [None] * n
+    else:
+        mean = np.array([xg_casa, xg_fora], float)
+        C = np.array(cov, float) if cov is not None else np.diag([erro ** 2, erro ** 2])
+        if lognormal:
+            mlog = np.log(mean)
+            Clog = C / np.outer(mean, mean)  # delta-method: cov no espaço log
+            s = np.exp(rng.multivariate_normal(mlog, Clog, n))
+        else:
+            s = np.clip(rng.multivariate_normal(mean, C, n), 0.05, None)
+        lc, lf = s[:, 0], s[:, 1]
+        rhos = np.clip(rng.normal(rho, rho_sd, n), -0.6, 0.0) if rho_sd > 0 else np.full(n, rho)
+        ks = list(rng.choice(kdisp_set, n)) if kdisp_set else [None] * n
 
     acc = {(i, j): [] for i in range(lim) for j in range(lim)}
     for k in range(n):
-        M = matriz_dc(lc[k], lf[k], rho)
+        M = matriz_dc(lc[k], lf[k], rhos[k], k_casa=ks[k], k_fora=ks[k])
         for (i, j), ev in melhor_palpite(M, pts_fn, zebra_fn, lim=lim, mult_fixo=mult_fixo):
             acc[(i, j)].append(ev)
 

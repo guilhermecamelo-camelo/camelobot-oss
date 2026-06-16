@@ -34,7 +34,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 from analise import (  # noqa: E402
     REGRAS, calibrar_xg, limpar_odds, matriz_dc, melhor_palpite, mercados,
-    ev_com_incerteza, sigma_xg_de_casas,
+    ev_com_incerteza, sigma_xg_de_casas, cov_xg_de_casas,
 )
 from mercados import oddsapi_evento, polymarket_1x2  # noqa: E402
 
@@ -44,6 +44,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 APP_PASSWORD = os.environ.get("APP_PASSWORD")  # se None, sem gate (uso local)
 CACHE_TTL = float(os.environ.get("MARKET_CACHE_TTL", "900"))  # 15 min
 RHO = -0.13
+RHO_SD = 0.06  # incerteza de modelo na correlação (reflete a faixa -0.13…-0.25)
 
 app = FastAPI(title="Análise de Jogos — Bolão")
 
@@ -108,9 +109,13 @@ def _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte,
 
     rankings = {b: _rank(melhor_palpite(M, REGRAS[b], zebra_fn)[:5]) for b in REGRAS}
 
-    # incerteza data-driven: σ do desacordo entre casas (fallback 0.20 = default antigo)
+    # incerteza data-driven (σ + covariância do desacordo entre casas) + incerteza de
+    # MODELO (rho_sd). Fallback: σ=0.20, cov diagonal. lognormal = positividade/assimetria.
     sigma = sigma_xg_de_casas(casas_1x2 or [], over25) or 0.20
-    inc = ev_com_incerteza(REGRAS[bolao], xg_casa, xg_fora, RHO, zebra_fn, erro=sigma)[:5]
+    cov_res = cov_xg_de_casas(casas_1x2 or [], over25)
+    cov = cov_res[1] if cov_res else None
+    inc = ev_com_incerteza(REGRAS[bolao], xg_casa, xg_fora, RHO, zebra_fn,
+                           erro=sigma, cov=cov, lognormal=True, rho_sd=RHO_SD)[:5]
     intervalos = {f"{i}x{j}": {"ev": round(m, 2), "p5": round(p5, 2), "p95": round(p95, 2)}
                   for (i, j), m, p5, p95 in inc}
 
