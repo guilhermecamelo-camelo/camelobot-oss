@@ -36,7 +36,7 @@ from analise import (  # noqa: E402
     REGRAS, calibrar_xg, limpar_odds, matriz_dc, melhor_palpite, mercados,
     ev_com_incerteza, sigma_xg_de_casas, cov_xg_de_casas,
 )
-from mercados import oddsapi_evento, oddsapi_quota, polymarket_1x2  # noqa: E402
+from mercados import espn_evento, oddsapi_evento, oddsapi_quota  # noqa: E402
 
 from webapp import ai, cache, comentarista  # noqa: E402
 
@@ -68,18 +68,22 @@ class PredictReq(BaseModel):
 
 
 def _fetch_market(casa: str, fora: str):
-    """1X2 limpo (Polymarket) + over2.5 (Odds API). Usa cache. Retorna dict ou None."""
+    """1X2 + over2.5. Fonte principal: ESPN/DraftKings (cobre 100% da Copa).
+    Suplemento: Odds API para over25 + consenso entre casas (se houver chave).
+    Usa cache. Retorna dict ou None."""
     key = f"mkt:{casa.lower()}|{fora.lower()}"
     cached = cache.get(key, CACHE_TTL)
     if cached is not None:
         return cached
-    p1x2, titulo = polymarket_1x2(casa, fora)
-    if not p1x2:
+    out = espn_evento(casa, fora)
+    if not out:
         return None
     ev = oddsapi_evento(casa, fora, "soccer_fifa_world_cup", "eu,uk")
-    out = {"p_casa": p1x2[0], "p_empate": p1x2[1], "p_fora": p1x2[2],
-           "over25": ev["over25"], "fonte": titulo, "over_info": ev["over_info"],
-           "casas_1x2": ev["casas_1x2"]}
+    if ev["over25"] is not None:
+        out["over25"] = ev["over25"]
+        out["over_info"] = ev["over_info"]
+    if ev["casas_1x2"]:
+        out["casas_1x2"] = ev["casas_1x2"]
     cache.put(key, out)
     return out
 
@@ -215,12 +219,12 @@ def predict(req: PredictReq, x_app_password: str | None = Header(default=None)):
         if mkt is None:
             raise HTTPException(
                 status_code=404,
-                detail=f"Sem mercado no Polymarket para {casa} x {fora}. "
+                detail=f"Jogo não encontrado no calendário ESPN para {casa} x {fora}. "
                        "Informe odds manuais (odd_casa/odd_empate/odd_fora).")
         p_casa, p_empate, p_fora = mkt["p_casa"], mkt["p_empate"], mkt["p_fora"]
         over25 = req.over25 if req.over25 is not None else mkt["over25"]
         casas_1x2 = mkt.get("casas_1x2") or []
-        fonte = f"Polymarket — {mkt['fonte']}" + (f"; over2.5 {mkt['over_info']}" if mkt["over25"] is not None else "")
+        fonte = mkt["fonte"] + (f"; over2.5 {mkt['over_info']}" if mkt["over25"] is not None else "")
 
     return _run(casa, fora, bolao, estrategia, p_casa, p_empate, p_fora, over25, fonte, casas_1x2)
 
@@ -288,7 +292,7 @@ def _pick_compacto(casa: str, fora: str):
     """Palpite compacto (sem incerteza, sem tip LLM) para a lista de hoje."""
     mkt = _fetch_market(casa, fora)
     if mkt is None:
-        return {"casa": casa, "fora": fora, "erro": "sem mercado no Polymarket"}
+        return {"casa": casa, "fora": fora, "erro": "sem odds no ESPN/DraftKings"}
     p_casa, p_empate, p_fora = mkt["p_casa"], mkt["p_empate"], mkt["p_fora"]
     s = p_casa + p_empate + p_fora
     p_casa, p_empate, p_fora = p_casa / s, p_empate / s, p_fora / s

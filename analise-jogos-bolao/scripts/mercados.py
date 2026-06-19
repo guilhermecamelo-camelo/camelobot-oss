@@ -32,6 +32,10 @@ from pathlib import Path
 PM_SEARCH = "https://gamma-api.polymarket.com/public-search"
 ODDS_BASE = "https://api.the-odds-api.com/v4"
 
+ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard"
+ESPN_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/summary"
+ESPN_RANGE = "20260611-20260720"
+
 
 def _get(url):
     # User-Agent de navegador: o WAF do Polymarket rejeita o default Python-urllib (403).
@@ -169,6 +173,88 @@ def oddsapi_evento(casa, fora, sport, regions):
         "over25": (sum(overs) / len(overs)) if overs else None,
         "over_info": f"{len(overs)} casas over / {len(casas_1x2)} casas 1X2 (reqs {rem})",
         "casas_1x2": casas_1x2, "n_casas": len(casas_1x2),
+    }
+
+
+def _american_to_prob(american):
+    """Converte odds americano (+220, -165) para probabilidade implícita (0-1)."""
+    if american > 0:
+        return 100 / (american + 100)
+    return abs(american) / (abs(american) + 100)
+
+
+def espn_evento(casa, fora):
+    """Retorna odds 1X2 + over2.5 do ESPN/DraftKings para um jogo.
+
+    API pública da ESPN — sem chave, sem custo, cobre 100% dos jogos da Copa.
+    Retorna dict: {p_casa, p_empate, p_fora, over25, fonte, over_info, casas_1x2}
+    ou None se não encontrar o jogo.
+    """
+    from analise import limpar_odds
+
+    # 1. Buscar event_id pelo calendário ESPN
+    data, _ = _get(f"{ESPN_SB}?dates={ESPN_RANGE}&limit=500")
+    event_id = None
+    for ev in data.get("events", []):
+        comp = (ev.get("competitions") or [{}])[0]
+        cs = comp.get("competitors", [])
+        if len(cs) < 2:
+            continue
+        home = next((c for c in cs if c.get("homeAway") == "home"), cs[0])
+        away = next((c for c in cs if c.get("homeAway") == "away"), cs[1])
+        hname = _norm((home.get("team") or {}).get("displayName", ""))
+        aname = _norm((away.get("team") or {}).get("displayName", ""))
+        if _norm(casa) == hname and _norm(fora) == aname:
+            event_id = ev.get("id")
+            break
+
+    if not event_id:
+        return None
+
+    # 2. Buscar summary com odds
+    s, _ = _get(f"{ESPN_SUMMARY}?event={event_id}")
+    odds = s.get("odds") or []
+    if not odds:
+        return None
+
+    o = odds[0]  # DraftKings principal
+    hto = o.get("homeTeamOdds") or {}
+    ato = o.get("awayTeamOdds") or {}
+    draw = o.get("drawOdds") or {}
+
+    ml_home = hto.get("moneyLine")
+    ml_away = ato.get("moneyLine")
+    ml_draw = draw.get("moneyLine")
+    if None in (ml_home, ml_away, ml_draw):
+        return None
+
+    # 3. Converter American → decimal → Shin (remove overround)
+    hp = _american_to_prob(ml_home)
+    dp = _american_to_prob(ml_draw)
+    ap = _american_to_prob(ml_away)
+    p_casa, p_empate, p_fora = limpar_odds(1 / hp, 1 / dp, 1 / ap, "shin")
+
+    # 4. Over/Under 2.5
+    over25 = None
+    over_info = ""
+    if o.get("overOdds") is not None and o.get("underOdds") is not None and o.get("overUnder") == 2.5:
+        op = _american_to_prob(o["overOdds"])
+        up = _american_to_prob(o["underOdds"])
+        over25 = op / (op + up)
+        over_info = "ESPN/DraftKings"
+
+    hname = (hto.get("team") or {}).get("displayName") or casa
+    aname = (ato.get("team") or {}).get("displayName") or fora
+    fonte = f"DraftKings (via ESPN) — {hname} x {aname}"
+
+    return {
+        "p_casa": p_casa,
+        "p_empate": p_empate,
+        "p_fora": p_fora,
+        "over25": over25,
+        "fonte": fonte,
+        "over_info": over_info,
+        "casas_1x2": [],
     }
 
 
